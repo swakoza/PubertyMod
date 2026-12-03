@@ -1,0 +1,45 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "LGPL-3.0-only"
+issueTrackerURL = "https://github.com/swakoza/PubertyMod/issues"
+
+[[mods]]
+modId = "swakozas_puberty_mod"
+version = "${version}"
+displayName = "${mod_name}"
+authors = "swakoza"
+${logo_entries}
+description = '''Adds configurable character gender, body appearance options, female hurt sounds, and per-player custom sound settings.'''
+
+[[mixins]]
+config = "swakozas_puberty_mod.mixins.json"
+
+[[dependencies.swakozas_puberty_mod]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neoforge_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.swakozas_puberty_mod]]
+modId = "minecraft"
+type = "required"
+versionRange = "${mc_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.swakozas_puberty_mod]]
+modId = "skinlayers3d"
+type = "incompatible"
+reason = "3D Skin Layers replaces the player's outer layer, which Puberty reshapes."
+versionRange = "*"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.swakozas_puberty_mod]]
+modId = "allthetrims"
+type = "incompatible"
+reason = "All The Trims draws armor trims in a way Puberty's breast armor cannot follow."
+versionRange = "*"
+ordering = "NONE"
+side = "CLIENT"

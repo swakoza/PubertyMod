@@ -9,7 +9,6 @@ import com.google.gson.JsonObject;
 import com.swakoza.pubertymod.main.SwakozaPubertyMod;
 import com.swakoza.pubertymod.main.entitydata.Breasts;
 import com.swakoza.pubertymod.main.entitydata.PlayerConfig;
-import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
@@ -35,7 +34,7 @@ public final class PlayerPresetStore {
     public record Preset(String id, String name) {}
 
     public static PlayerPresetStore inGameDirectory() {
-        return new PlayerPresetStore(FabricLoader.getInstance().getConfigDir());
+        return new PlayerPresetStore(com.swakoza.pubertymod.platform.Platform.configDir());
     }
 
     public PlayerPresetStore(Path configDirectory) {

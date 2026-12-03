@@ -6,9 +6,14 @@ import org.joml.Vector3f;
 
 /** Uses the actual model pose when no optional animation library is active. */
 public final class PalPhysicsCompat {
-    private static final boolean PLAYER_ANIMATOR_LOADED = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("playeranimator");
+    private static final boolean PLAYER_ANIMATOR_LOADED = com.swakoza.pubertymod.platform.Platform.isModLoaded("playeranimator");
 
     private PalPhysicsCompat() {
+    }
+
+    /** PAL is not used on this version; playerAnimator bends are handled by applyTorsoBend. */
+    public static boolean isBending(LivingEntity entity) {
+        return false;
     }
 
     public static AttachmentPose sample(LivingEntity entity, boolean upperHalf) {

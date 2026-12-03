@@ -1,6 +1,5 @@
 package com.swakoza.pubertymod.compat;
 
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.entity.LivingEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import org.joml.Matrix3f;
@@ -10,17 +9,7 @@ public final class PalPhysicsCompat {
     private static final boolean PAL_LOADED = compatiblePalLoaded();
 
     private static boolean compatiblePalLoaded() {
-        var container = FabricLoader.getInstance().getModContainer("player_animation_library");
-        if (container.isEmpty()) return false;
-        var version = container.get().getMetadata().getVersion();
-        if (version instanceof net.fabricmc.loader.api.SemanticVersion semantic
-                && semantic.getVersionComponent(0) == 1
-                && semantic.getVersionComponent(1) == 2
-                && semantic.getVersionComponent(2) >= 6) return true;
-        com.swakoza.pubertymod.main.SwakozaPubertyMod.LOGGER.warn(
-                "PAL {} does not expose the supported 1.2.6 API; using the rendered torso pose",
-                version.getFriendlyString());
-        return false;
+        return ModVersions.isLoaded("player_animation_library", 1, 2, 6);
     }
     private PalPhysicsCompat() {}
 
@@ -30,6 +19,14 @@ public final class PalPhysicsCompat {
             if (pose != null) return pose;
         }
         return TorsoPhysicsCompat.sample(entity);
+    }
+
+    /**
+     * True while a PAL animation bends the torso or legs: bendable_cuboids then draws those parts
+     * itself, so the shaped torso and thighs step aside for that moment.
+     */
+    public static boolean isBending(LivingEntity entity) {
+        return PAL_LOADED && PalPhysicsCompatImpl.isBending(entity);
     }
 
     public static void applyTorsoBend(LivingEntity entity, PoseStack matrices, float tickDelta, boolean upperHalf) {

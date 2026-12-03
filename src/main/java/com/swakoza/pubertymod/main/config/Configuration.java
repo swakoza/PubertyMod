@@ -24,7 +24,7 @@
 package com.swakoza.pubertymod.main.config;
 
 import com.google.gson.JsonObject;
-import net.fabricmc.loader.api.FabricLoader;
+import com.swakoza.pubertymod.platform.Platform;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -63,7 +63,7 @@ public class Configuration {
     public Configuration(String saveLoc, String cfgName) { this(saveLoc, cfgName, null); }
 
     public Configuration(String saveLoc, String cfgName, String legacySaveLoc) {
-        Path saveDir = FabricLoader.getInstance().getConfigDir();
+        Path saveDir = Platform.configDir();
         configFile = saveDir.resolve(saveLoc).resolve(cfgName + ".json");
         storage = new JsonConfigFile(configFile);
         if (legacySaveLoc != null && !Files.exists(configFile)) {

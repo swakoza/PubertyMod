@@ -11,7 +11,7 @@ import org.joml.Quaternionf;
 final class PalPhysicsCompatImpl {
     private static final PlayerAnimBone BODY = new PlayerAnimBone("body");
     private static final PlayerAnimBone TORSO = new PlayerAnimBone("torso");
-    private static final boolean BENDABLE_LOADED = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("bendable_cuboids");
+    private static final boolean BENDABLE_LOADED = com.swakoza.pubertymod.platform.Platform.isModLoaded("bendable_cuboids");
     private PalPhysicsCompatImpl() {}
 
     private static AvatarAnimManager activeManager(LivingEntity entity) {
@@ -40,6 +40,20 @@ final class PalPhysicsCompatImpl {
                 .scale(torso.getScaleX(), torso.getScaleY(), torso.getScaleZ());
         if (BENDABLE_LOADED && upperHalf) transform.translate(0, 0.375F, 0).rotateX(torso.getBend()).translate(0, -0.375F, 0);
         return TorsoPoseMath.sampleWorld(transform);
+    }
+
+    private static final PlayerAnimBone LEFT_LEG = new PlayerAnimBone("left_leg");
+    private static final PlayerAnimBone RIGHT_LEG = new PlayerAnimBone("right_leg");
+
+    static boolean isBending(LivingEntity entity) {
+        if (!BENDABLE_LOADED) return false;
+        AvatarAnimManager manager = activeManager(entity);
+        if (manager == null) return false;
+        for (PlayerAnimBone bone : new PlayerAnimBone[] {TORSO, LEFT_LEG, RIGHT_LEG}) {
+            bone.setToInitialPose();
+            if (Math.abs(manager.get3DTransform(bone).getBend()) > 1.0E-3F) return true;
+        }
+        return false;
     }
 
     static void applyTorsoBend(LivingEntity entity, MatrixStack matrices) {

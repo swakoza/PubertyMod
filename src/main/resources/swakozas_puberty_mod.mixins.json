@@ -11,6 +11,7 @@
     "ArmorStandEntityRendererMixin",
     "PlayerRenderMixin",
     "PlayerEntityModelMixin",
+    "ModelPartMixin",
     "BreastPhysicsTickMixin",
     "LivingEntityRenderStateMixin",
     "LivingEntityRendererMixin"

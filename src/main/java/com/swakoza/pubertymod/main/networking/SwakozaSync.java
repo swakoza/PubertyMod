@@ -27,9 +27,7 @@ import com.swakoza.pubertymod.main.entitydata.PlayerConfig;
 import com.swakoza.pubertymod.compat.EntityCompat;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import com.swakoza.pubertymod.platform.Network;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 
@@ -40,28 +38,21 @@ import java.util.UUID;
 public class SwakozaSync {
 	private static final Set<UUID> REQUESTED_PLAYER_DATA = new HashSet<>();
 
-	public static void registerPayloadTypes() {
-		PayloadTypeRegistry.playS2C().register(SyncToClientPacket.PACKET_ID, SyncToClientPacket.CODEC);
-		PayloadTypeRegistry.playC2S().register(SyncToServerPacket.PACKET_ID, SyncToServerPacket.CODEC);
-		PayloadTypeRegistry.playC2S().register(RequestPlayerDataPacket.PACKET_ID, RequestPlayerDataPacket.CODEC);
-		PayloadTypeRegistry.playS2C().register(ExtraSyncToClientPacket.PACKET_ID, ExtraSyncToClientPacket.CODEC);
-		PayloadTypeRegistry.playC2S().register(ExtraSyncToServerPacket.PACKET_ID, ExtraSyncToServerPacket.CODEC);
-	}
 
 	/** Send the detailed physics/body values of {@code toSync} to every other player that understands them. */
 	public static void sendExtraToAllClients(ServerPlayerEntity toSync, PlayerConfig playerConfig) {
 		if(playerConfig == null) return;
 		ExtraSyncToClientPacket packet = new ExtraSyncToClientPacket(playerConfig);
 		EntityCompat.getWorld(toSync).getServer().getPlayerManager().getPlayerList().forEach((sendTo) -> {
-			if (!sendTo.getUuid().equals(toSync.getUuid()) && ServerPlayNetworking.canSend(sendTo, ExtraSyncToClientPacket.PACKET_ID)) {
-				ServerPlayNetworking.send(sendTo, packet);
+			if (!sendTo.getUuid().equals(toSync.getUuid()) && Network.canSendToPlayer(sendTo, ExtraSyncToClientPacket.PACKET_ID)) {
+				Network.sendToPlayer(sendTo, packet);
 			}
 		});
 	}
 
 	private static void sendExtraToClient(ServerPlayerEntity sendTo, PlayerConfig toSync) {
-		if (ServerPlayNetworking.canSend(sendTo, ExtraSyncToClientPacket.PACKET_ID)) {
-			ServerPlayNetworking.send(sendTo, new ExtraSyncToClientPacket(toSync));
+		if (Network.canSendToPlayer(sendTo, ExtraSyncToClientPacket.PACKET_ID)) {
+			Network.sendToPlayer(sendTo, new ExtraSyncToClientPacket(toSync));
 		}
 	}
 
@@ -76,8 +67,8 @@ public class SwakozaSync {
 
 		SyncToClientPacket syncPacket = new SyncToClientPacket(playerConfig);
 		EntityCompat.getWorld(toSync).getServer().getPlayerManager().getPlayerList().forEach((sendTo) -> {
-            if (!sendTo.getUuid().equals(toSync.getUuid()) && ServerPlayNetworking.canSend(sendTo, SyncToClientPacket.PACKET_ID)) {
-                ServerPlayNetworking.send(sendTo, syncPacket);
+            if (!sendTo.getUuid().equals(toSync.getUuid()) && Network.canSendToPlayer(sendTo, SyncToClientPacket.PACKET_ID)) {
+                Network.sendToPlayer(sendTo, syncPacket);
             }
         });
 	}
@@ -90,8 +81,8 @@ public class SwakozaSync {
 			}
 
 			PlayerConfig playerConfig = com.swakoza.pubertymod.main.SwakozaPubertyMod.getPlayerById(player.getUuid());
-			if (playerConfig != null && ServerPlayNetworking.canSend(sendTo, SyncToClientPacket.PACKET_ID)) {
-				ServerPlayNetworking.send(sendTo, new SyncToClientPacket(playerConfig));
+			if (playerConfig != null && Network.canSendToPlayer(sendTo, SyncToClientPacket.PACKET_ID)) {
+				Network.sendToPlayer(sendTo, new SyncToClientPacket(playerConfig));
 				sendExtraToClient(sendTo, playerConfig);
 			}
 		});
@@ -104,8 +95,8 @@ public class SwakozaSync {
 	 * @param toSync The {@link PlayerConfig configuration} for the player being synced
 	 */
 	public static void sendToClient(ServerPlayerEntity sendTo, PlayerConfig toSync) {
-		if(ServerPlayNetworking.canSend(sendTo, SyncToClientPacket.PACKET_ID)) {
-			ServerPlayNetworking.send(sendTo, new SyncToClientPacket(toSync));
+		if(Network.canSendToPlayer(sendTo, SyncToClientPacket.PACKET_ID)) {
+			Network.sendToPlayer(sendTo, new SyncToClientPacket(toSync));
 			sendExtraToClient(sendTo, toSync);
 		}
 	}
@@ -118,16 +109,16 @@ public class SwakozaSync {
 	@Environment(EnvType.CLIENT)
 	public static void sendToServer(PlayerConfig plr) {
 	    if(plr == null || !plr.needsSync) return;
-	    ClientPlayNetworking.send(new SyncToServerPacket(plr));
-	    if (ClientPlayNetworking.canSend(ExtraSyncToServerPacket.PACKET_ID)) {
-	        ClientPlayNetworking.send(new ExtraSyncToServerPacket(plr));
+	    Network.sendToServer(new SyncToServerPacket(plr));
+	    if (Network.canSendToServer(ExtraSyncToServerPacket.PACKET_ID)) {
+	        Network.sendToServer(new ExtraSyncToServerPacket(plr));
 	    }
 	    plr.needsSync = false;
 	}
 
 	@Environment(EnvType.CLIENT)
 	public static void requestPlayerData(UUID uuid) {
-		if (!ClientPlayNetworking.canSend(RequestPlayerDataPacket.PACKET_ID)) {
+		if (!Network.canSendToServer(RequestPlayerDataPacket.PACKET_ID)) {
 			return;
 		}
 
@@ -135,7 +126,7 @@ public class SwakozaSync {
 			return;
 		}
 
-		ClientPlayNetworking.send(new RequestPlayerDataPacket(uuid));
+		Network.sendToServer(new RequestPlayerDataPacket(uuid));
 	}
 
 	@Environment(EnvType.CLIENT)

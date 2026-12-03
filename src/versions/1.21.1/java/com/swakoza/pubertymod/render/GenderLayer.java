@@ -23,6 +23,7 @@ import com.swakoza.pubertymod.compat.EntityCompat;
 import com.swakoza.pubertymod.gui.SwakozaPreviewPlayerEntity;
 import com.swakoza.pubertymod.compat.PalCompat;
 import com.swakoza.pubertymod.compat.TorsoPhysicsCompat;
+import com.swakoza.pubertymod.compat.RenderTickCompat;
 import com.swakoza.pubertymod.main.SwakozaPubertyMod;
 import com.swakoza.pubertymod.main.SwakozaHelper;
 import com.swakoza.pubertymod.main.entitydata.Breasts;
@@ -43,6 +44,7 @@ import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
+import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
@@ -99,6 +101,40 @@ public class GenderLayer<T extends LivingEntity, M extends BipedEntityModel<T>> 
         rBreast = new BreastModelBox(64, 64, 20, 17, 0, 0.0F, 0F, 4, 5, 4, 0.0F, false);
         lBreastWear = new OverlayModelBox(true, 64, 64, 17, 34, -4F, 0.0F, 0F, 4, 5, 3, 0.0F, false);
         rBreastWear = new OverlayModelBox(false, 64, 64, 21, 34, 0, 0.0F, 0F, 4, 5, 3, 0.0F, false);
+        // Players: the breasts are drawn inside the body's own render pass (see BodyAttachment),
+        // so they follow every animation mod. Armor layers keep the feature path.
+        if (!(this instanceof GenderArmorLayer) && render.getModel() instanceof PlayerEntityModel<?> playerModel) {
+            BodyAttachment.attach(playerModel, this::renderAttached);
+        }
+    }
+
+    /** True when this player's breasts are drawn by the body itself instead of by this feature layer. */
+    private boolean drawnWithBody() {
+        if (this instanceof GenderArmorLayer || !(getContextModel() instanceof PlayerEntityModel<?> playerModel)) return false;
+        BodyAttachment owner = BodyAttachment.of(playerModel);
+        return owner != null && owner.ownsBody();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void renderAttached(LivingEntity living, MatrixStack.Entry body, VertexConsumer consumer, int light, int overlay, int color) {
+        T entity = (T) living;
+        EntityConfig entityConfig = getConfig(entity);
+        if (entityConfig == null) return;
+        float partialTicks = RenderTickCompat.getTickProgress(MinecraftClient.getInstance(), true);
+        if (!setupRender(entity, entityConfig, partialTicks)) return;
+        float alpha = ((color >>> 24) & 0xFF) / 255.0F;
+        for (BreastSide side : BreastSide.values()) {
+            MatrixStack matrices = new MatrixStack();
+            matrices.peek().getPositionMatrix().set(body.getPositionMatrix());
+            matrices.peek().getNormalMatrix().set(body.getNormalMatrix());
+            setupTransformations(entity, null, matrices, side, partialTicks);
+            renderBox(side == BreastSide.LEFT ? lBreast : rBreast, matrices, consumer, light, overlay, 1f, 1f, 1f, alpha);
+            if (entity instanceof AbstractClientPlayerEntity player && player.isPartVisible(PlayerModelPart.JACKET)) {
+                matrices.translate(0, 0, -0.015f);
+                matrices.scale(1.05f, 1.05f, 1.05f);
+                renderBox(side == BreastSide.LEFT ? lBreastWear : rBreastWear, matrices, consumer, light, overlay, 1f, 1f, 1f, alpha);
+            }
+        }
     }
 
     private @Nullable RenderLayer getRenderLayer(T entity) {
@@ -133,6 +169,7 @@ public class GenderLayer<T extends LivingEntity, M extends BipedEntityModel<T>> 
             int combineTex = LivingEntityRenderer.getOverlay(ent, 0);
             BipedEntityModel<T> model = getContextModel();
             TorsoPhysicsCompat.capture(ent, entityConfig, model.body);
+            if (drawnWithBody()) return;
 
             matrixStack.push();
             try {
@@ -225,9 +262,10 @@ public class GenderLayer<T extends LivingEntity, M extends BipedEntityModel<T>> 
         return true;
     }
 
-    protected void setupTransformations(T entity, ModelPart body, MatrixStack matrixStack, BreastSide side, float partialTicks) {
+    /** @param body null when {@code matrixStack} already carries the body's transform (drawn inside the body) */
+    protected void setupTransformations(T entity, @Nullable ModelPart body, MatrixStack matrixStack, BreastSide side, float partialTicks) {
         boolean left = side == BreastSide.LEFT;
-        body.rotate(matrixStack);
+        if (body != null) body.rotate(matrixStack);
         PalCompat.applyTorsoBend(entity, matrixStack, partialTicks,
                 BreastTorsoAttachment.followsUpperHalf(breastOffsetY, rawBustSize,
                         lBreast.posZ2 - lBreast.posZ1));

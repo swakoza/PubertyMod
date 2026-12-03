@@ -58,8 +58,21 @@ public class SwakozaPlayerListScreen extends Screen {
     private int creatorCheckTicks;
     private boolean withCreator;
 
+    /** Screen to return to on close (the mod list when opened from Forge/NeoForge "Config"). */
+    private final @org.jetbrains.annotations.Nullable Screen parent;
+
     public SwakozaPlayerListScreen() {
+        this(null);
+    }
+
+    public SwakozaPlayerListScreen(@org.jetbrains.annotations.Nullable Screen parent) {
         super(Component.translatable("swakozas_puberty_mod.player_list.title"));
+        this.parent = parent;
+    }
+
+    @Override
+    public void onClose() {
+        com.swakoza.pubertymod.compat.ScreenCompat.set(this.parent);
     }
 
     @Override
@@ -289,8 +302,11 @@ public class SwakozaPlayerListScreen extends Screen {
         PlayerConfig config = selectedConfig();
 
         if (info == null || config == null) {
-            SwakozaScreenStyle.drawFittedText(ctx, this.font, Component.translatable("swakozas_puberty_mod.player_list.select_hint"),
-                    infoX, ly + ph / 2 - 20, infoWidth, SwakozaScreenStyle.TEXT_DIM);
+            // Opened from the mod list (Forge/NeoForge "Config") there is no world and no players yet.
+            String hint = this.minecraft != null && this.minecraft.level == null
+                    ? "swakozas_puberty_mod.player_list.no_world_hint" : "swakozas_puberty_mod.player_list.select_hint";
+            SwakozaScreenStyle.drawCenteredWrappedAbove(ctx, this.font, Component.translatable(hint),
+                    infoX + infoWidth / 2, ly + ph / 2 - 6, infoWidth, 4, SwakozaScreenStyle.TEXT_DIM);
             return;
         }
 

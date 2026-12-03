@@ -15,7 +15,7 @@
       "com.swakoza.pubertymod.main.SwakozaPubertyModServer"
     ],
     "client": [
-      "com.swakoza.pubertymod.main.SwakozaPubertyMod"
+      "com.swakoza.pubertymod.main.FabricClientEntrypoint"
     ]
   },
   "mixins": [

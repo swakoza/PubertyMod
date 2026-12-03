@@ -4,7 +4,6 @@ import dev.kosmx.playerAnim.api.TransformType;
 import dev.kosmx.playerAnim.api.layered.AnimationStack;
 import dev.kosmx.playerAnim.core.util.Vec3f;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
@@ -14,7 +13,7 @@ import org.joml.Vector3f;
 
 /** Optional PlayerAnimator 2.x integration. */
 final class PlayerAnimatorCompatImpl {
-    private static final boolean BENDY_LOADED = FabricLoader.getInstance().isModLoaded("bendy-lib");
+    private static final boolean BENDY_LOADED = com.swakoza.pubertymod.platform.Platform.isModLoaded("bendy-lib");
     private static final float BODY_BEND_PIVOT_Y = 0.375F;
     private static final float BODY_ROTATION_PIVOT_Y = 0.7F;
 

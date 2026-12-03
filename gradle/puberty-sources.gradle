@@ -1,0 +1,166 @@
+// Which Java sources make up the mod for a Minecraft version. Shared by the Fabric build (../build.gradle)
+// and the NeoForge / Forge builds (../platforms/*), so every loader compiles exactly the same game code.
+//
+//   pubertyJavaSources(project, rootDir, mcVersion, excludes) -> FileCollection
+//   pubertyMixinOverride(rootDir, mcVersion)                  -> directory with a replacement mixins json, or null
+//
+// `excludes` are paths (relative to the source roots) left out of every tree, e.g. the Fabric-only files
+// that a loader replaces with its own versions.
+
+ext.pubertyIsModern = { String mc -> mc.startsWith("26.") }
+
+ext.pubertyJavaSources = { Project p, File root, String mc, Collection<String> excludes ->
+	if (pubertyIsModern(mc)) {
+		// 26.x: one shared tree (src/versions/26.1) plus overlays for later releases whose APIs moved.
+		// A file in an overlay replaces the file with the same path in the shared tree.
+		def overlays = []
+		if (["26.2", "26.3"].contains(mc)) overlays += new File(root, "src/versions/26.2/java")
+		if (mc == "26.3" && new File(root, "src/versions/26.3/java").isDirectory()) overlays += new File(root, "src/versions/26.3/java")
+		def pathsOf = { File dir ->
+			def paths = [] as Set
+			p.fileTree(dir).visit { if (!it.isDirectory()) paths << it.relativePath.pathString }
+			paths
+		}
+		def overridden = [] as Set
+		overlays.each { overridden.addAll(pathsOf(it)) }
+		def sources = p.files(p.fileTree(new File(root, "src/versions/26.1/java")) {
+			exclude { e -> overridden.contains(e.relativePath.pathString) }
+			exclude excludes
+		})
+		overlays.eachWithIndex { dir, index ->
+			def later = [] as Set
+			overlays.drop(index + 1).each { later.addAll(pathsOf(it)) }
+			sources += p.files(p.fileTree(dir) {
+				exclude { e -> later.contains(e.relativePath.pathString) }
+				exclude excludes
+			})
+		}
+		return sources
+	}
+
+	def trees = []          // [dir, includes, excludes]
+	def excludedMain = []
+	if (mc == "1.21.4" || mc == "1.21.6") {
+		excludedMain += ["com/swakoza/pubertymod/compat/PalPhysicsCompat.java"]
+		trees << ["src/compat/playeranimator/java", [], []]
+	}
+	if (mc == "1.21.10" || mc == "1.21.11") {
+		excludedMain += [
+				"com/swakoza/pubertymod/compat/PalPhysicsCompat.java",
+				"com/swakoza/pubertymod/gui/screen/WardrobeBrowserScreen.java",
+				"com/swakoza/pubertymod/gui/screen/SwakozaPlayerListScreen.java",
+				"com/swakoza/pubertymod/compat/PreviewRenderCompat.java",
+				"com/swakoza/pubertymod/mixins/PlayerEntityModelMixin.java"
+		]
+		trees << ["src/versions/1.21.11/java", [], mc == "1.21.10" ? ["com/swakoza/pubertymod/compat/PalPhysicsCompat.java"] : []]
+	}
+	if (mc == "1.21.10") {
+		trees << ["src/versions/1.21.10/java", [], []]
+		excludedMain += ["com/swakoza/pubertymod/render/RenderLayerCompat.java"]
+		trees << ["src/versions/1.21.6/java", ["com/swakoza/pubertymod/render/RenderLayerCompat.java"], []]
+	}
+	if (mc == "1.21.6" || mc == "1.21.4") {
+		excludedMain += [
+				"com/swakoza/pubertymod/gui/SwakozaButton.java",
+				"com/swakoza/pubertymod/gui/SwakozaToggle.java",
+				"com/swakoza/pubertymod/gui/SwakozaSlider.java",
+				"com/swakoza/pubertymod/gui/SwakozaBreastPresetList.java",
+				"com/swakoza/pubertymod/gui/SwakozaPlayerList.java",
+				"com/swakoza/pubertymod/gui/screen/SwakozaBreastCustomizationScreen.java",
+				"com/swakoza/pubertymod/gui/screen/SwakozaCharacterSettingsScreen.java",
+				"com/swakoza/pubertymod/render/GenderLayer.java",
+				"com/swakoza/pubertymod/render/GenderArmorLayer.java",
+				"com/swakoza/pubertymod/render/RenderLayerCompat.java",
+				"com/swakoza/pubertymod/compat/EntityCompat.java"
+		]
+	}
+	if (mc == "1.21.6") {
+		trees << ["src/versions/1.21.6/java", [], []]
+	}
+	if (mc == "1.21.4" || mc == "1.21.6") {
+		// Body drawn inside the model's own pass (same Yarn API as 1.21.10+, see src/versions/1.21.11).
+		excludedMain += ["com/swakoza/pubertymod/mixins/PlayerEntityModelMixin.java"]
+		trees << ["src/versions/1.21.11/java", [
+				"com/swakoza/pubertymod/render/BodyAttachment.java",
+				"com/swakoza/pubertymod/render/SwakozaModelPart.java",
+				"com/swakoza/pubertymod/mixins/ModelPartMixin.java",
+				"com/swakoza/pubertymod/mixins/PlayerEntityModelMixin.java"], []]
+	}
+	if (mc == "1.21.4") {
+		excludedMain += [
+				"com/swakoza/pubertymod/compat/PreviewRenderCompat.java",
+				"com/swakoza/pubertymod/compat/RenderTickCompat.java",
+				"com/swakoza/pubertymod/compat/ModelPartCompat.java"
+		]
+		trees << ["src/versions/1.21.6/java", [], [
+				"com/swakoza/pubertymod/gui/SwakozaBreastPresetList.java",
+				"com/swakoza/pubertymod/compat/EntityCompat.java"]]
+		trees << ["src/versions/1.21.4/java", [], []]
+	}
+	if (mc == "1.21.1") {
+		excludedMain += [
+				"com/swakoza/pubertymod/compat/ArmorTrimCompat.java",
+				"com/swakoza/pubertymod/compat/PalPhysicsCompat.java",
+				"com/swakoza/pubertymod/compat/AttachmentPoseSampler.java",
+				"com/swakoza/pubertymod/compat/PreviewRenderCompat.java",
+				"com/swakoza/pubertymod/gui/SwakozaButton.java",
+				"com/swakoza/pubertymod/gui/SwakozaToggle.java",
+				"com/swakoza/pubertymod/gui/SwakozaSlider.java",
+				"com/swakoza/pubertymod/gui/SwakozaBreastPresetList.java",
+				"com/swakoza/pubertymod/gui/SwakozaPlayerList.java",
+				"com/swakoza/pubertymod/gui/screen/SwakozaBreastCustomizationScreen.java",
+				"com/swakoza/pubertymod/gui/screen/SwakozaCharacterSettingsScreen.java",
+				"com/swakoza/pubertymod/main/SwakozaHelper.java",
+				"com/swakoza/pubertymod/mixins/ArmorStandEntityMixin.java",
+				"com/swakoza/pubertymod/mixins/ArmorStandEntityRendererMixin.java",
+				"com/swakoza/pubertymod/mixins/LivingEntityMixin.java",
+				"com/swakoza/pubertymod/mixins/LivingEntityRendererMixin.java",
+				"com/swakoza/pubertymod/mixins/LivingEntityRenderStateMixin.java",
+				"com/swakoza/pubertymod/mixins/PlayerRenderMixin.java",
+				"com/swakoza/pubertymod/render/GenderLayer.java",
+				"com/swakoza/pubertymod/render/GenderArmorLayer.java",
+				"com/swakoza/pubertymod/render/RenderLayerCompat.java",
+				"com/swakoza/pubertymod/render/SwakozaEntityRenderState.java",
+				"com/swakoza/pubertymod/mixins/PlayerEntityModelMixin.java",
+				"com/swakoza/pubertymod/compat/RenderTickCompat.java",
+				"com/swakoza/pubertymod/compat/ModelPartCompat.java",
+				"com/swakoza/pubertymod/compat/EntityCompat.java"
+		]
+		trees << ["src/versions/1.21.6/java", [], [
+				"com/swakoza/pubertymod/render/BodyShapeLayer.java",
+				"com/swakoza/pubertymod/gui/SwakozaButton.java",
+				"com/swakoza/pubertymod/gui/SwakozaBreastPresetList.java",
+				"com/swakoza/pubertymod/compat/EntityCompat.java",
+				"com/swakoza/pubertymod/render/GenderLayer.java",
+				"com/swakoza/pubertymod/render/GenderArmorLayer.java"]]
+		trees << ["src/versions/1.21.4/java", [], [
+				"com/swakoza/pubertymod/compat/PreviewRenderCompat.java",
+				"com/swakoza/pubertymod/mixins/PreviewEntityRendererMixin.java",
+				"com/swakoza/pubertymod/compat/RenderTickCompat.java",
+				"com/swakoza/pubertymod/compat/ModelPartCompat.java",
+				"com/swakoza/pubertymod/gui/SwakozaBreastPresetList.java",
+				"com/swakoza/pubertymod/compat/EntityCompat.java"]]
+		trees << ["src/versions/1.21.1/java", [], ["com/swakoza/pubertymod/render/BreastDeformation.java"]]
+		trees << ["src/versions/1.21.11/java", [
+				"com/swakoza/pubertymod/render/SwakozaModelPart.java",
+				"com/swakoza/pubertymod/mixins/ModelPartMixin.java"], []]
+	}
+
+	def sources = p.files(p.fileTree(new File(root, "src/main/java")) {
+		exclude excludedMain
+		exclude excludes
+	})
+	trees.each { t ->
+		sources += p.files(p.fileTree(new File(root, t[0])) {
+			if (!t[1].isEmpty()) include t[1]
+			exclude t[2]
+			exclude excludes
+		})
+	}
+	return sources
+}
+
+ext.pubertyMixinOverride = { File root, String mc ->
+	def dir = new File(root, "src/versions/${mc}/resources")
+	return (mc == "1.21.1" || mc == "1.21.4") && new File(dir, "swakozas_puberty_mod.mixins.json").isFile() ? dir : null
+}

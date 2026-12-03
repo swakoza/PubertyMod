@@ -6,15 +6,7 @@
 package com.swakoza.pubertymod.render;
 
 import com.swakoza.pubertymod.main.SwakozaPubertyMod;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
-import net.minecraft.client.model.player.PlayerModel;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -23,74 +15,17 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
-import javax.annotation.Nonnull;
+/** Geometry of the shaped torso and thighs (see BodyShape), drawn by BodyAttachment. */
+public final class BodyShapeMesh {
+    public static final float OVERLAY_DILATION = 0.25F;
+    /** Skin texture origins (u, v) of each part. */
+    public static final int BODY_U = 16, BODY_V = 16, JACKET_U = 16, JACKET_V = 32;
+    public static final int LEFT_LEG_U = 16, LEFT_LEG_V = 48, LEFT_PANTS_U = 0, LEFT_PANTS_V = 48;
+    public static final int RIGHT_LEG_U = 0, RIGHT_LEG_V = 16, RIGHT_PANTS_U = 0, RIGHT_PANTS_V = 32;
 
-/**
- * Draws the shaped torso and, with wider hips, the shaped thighs (skin and overlay layers).
- * The vanilla parts are hidden for those players in {@code PlayerModelMixin}.
- *
- * <p>Each part is the vanilla cuboid with curved sides ({@link ProfiledBox}): front and back are
- * strips that follow the side curves, the sides are slanted strips between the same samples, and
- * their normals are averaged between neighbouring strips so the lighting is smooth as well. The skin
- * follows the curve (each texture column keeps its place across the width), so belts, seams and
- * outlines bend with the body instead of being cut off.</p>
- */
-public class BodyShapeLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
-    private static final float OVERLAY_DILATION = 0.25F;
+    private BodyShapeMesh() {}
 
-    public BodyShapeLayer(RenderLayerParent<AvatarRenderState, PlayerModel> context) {
-        super(context);
-    }
-
-    @Override
-    public void submit(PoseStack matrices, SubmitNodeCollector queue, int light, @Nonnull AvatarRenderState state,
-                       float limbAngle, float limbDistance) {
-        BodyShape shape = BodyShape.of(state);
-        if (shape == null) return;
-        RenderType layer = renderLayer(state);
-        if (layer == null) return;
-
-        try {
-            int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
-            int color = ARGB.colorFromFloat(state.isInvisible ? 0.15F : 1.0F, 1.0F, 1.0F, 1.0F);
-            PlayerModel model = getParentModel();
-
-            ProfiledBox torso = torso(shape);
-            submit(matrices, queue, layer, model.body, (entry, consumer) -> {
-                torso.emit(16, 16, 0, entry, consumer, light, overlay, color);
-                if (state.showJacket) torso.emit(16, 32, OVERLAY_DILATION, entry, consumer, light, overlay, color);
-            });
-
-            if (shape.shapesLegs()) {
-                ProfiledBox left = leg(shape, true);
-                ProfiledBox right = leg(shape, false);
-                submit(matrices, queue, layer, model.leftLeg, (entry, consumer) -> {
-                    left.emit(16, 48, 0, entry, consumer, light, overlay, color);
-                    if (state.showLeftPants) left.emit(0, 48, OVERLAY_DILATION, entry, consumer, light, overlay, color);
-                });
-                submit(matrices, queue, layer, model.rightLeg, (entry, consumer) -> {
-                    right.emit(0, 16, 0, entry, consumer, light, overlay, color);
-                    if (state.showRightPants) right.emit(0, 32, OVERLAY_DILATION, entry, consumer, light, overlay, color);
-                });
-            }
-        } catch (RuntimeException e) {
-            SwakozaPubertyMod.LOGGER.error("Failed to render shaped body", e);
-        }
-    }
-
-    private static void submit(PoseStack matrices, SubmitNodeCollector queue, RenderType layer, ModelPart part,
-                               SubmitNodeCollector.CustomGeometryRenderer custom) {
-        if (!part.visible) return;
-        matrices.pushPose();
-        try {
-            part.translateAndRotate(matrices);
-            queue.submitCustomGeometry(matrices, layer, custom);
-        } finally {
-            matrices.popPose();
-        }
-    }
-
-    private static ProfiledBox torso(BodyShape shape) {
+    public static ProfiledBox torso(BodyShape shape) {
         int samples = BodyShape.samples();
         float[] left = new float[samples], right = new float[samples];
         for (int i = 0; i < samples; i++) {
@@ -102,7 +37,7 @@ public class BodyShapeLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
     }
 
     /** Leg cuboid x -2..2 around its pivot; only the outer side (+X for the left leg) curves. */
-    private static ProfiledBox leg(BodyShape shape, boolean leftLeg) {
+    public static ProfiledBox leg(BodyShape shape, boolean leftLeg) {
         int samples = BodyShape.samples();
         float[] left = new float[samples], right = new float[samples];
         for (int i = 0; i < samples; i++) {
@@ -113,29 +48,11 @@ public class BodyShapeLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
         return new ProfiledBox(left, right, 4, 2);
     }
 
-    private static RenderType renderLayer(AvatarRenderState state) {
-        Identifier texture = state.skin.body().texturePath();
-        boolean bodyVisible = !state.isInvisible;
-        if (!bodyVisible && !state.isInvisibleToPlayer) {
-            return RenderLayerCompat.itemEntityTranslucentCull(texture);
-        }
-        if (bodyVisible) {
-            return RenderLayerCompat.entityTranslucent(texture);
-        }
-        return null;
-    }
-
-    /**
-     * A 12 px tall cuboid whose left (-X) and right (+X) sides are curves sampled every
-     * {@link BodyShape#STEP}. Texture layout is the vanilla cuboid layout for a box of
-     * {@code textureWidth} × 12 × 4 at (u0, v0). Coordinates without dilation decide the texture;
-     * positions are pushed outward by the dilation, like vanilla {@code Dilation}.
-     */
-    private record ProfiledBox(float[] left, float[] right, int textureWidth, float halfDepth) {
+    public record ProfiledBox(float[] left, float[] right, int textureWidth, float halfDepth) {
         private static final float TEXTURE_SIZE = 64.0F;
         private static final int DEPTH = 4;
 
-        void emit(int u0, int v0, float dilation, PoseStack.Pose entry, VertexConsumer consumer,
+        public void emit(int u0, int v0, float dilation, PoseStack.Pose entry, VertexConsumer consumer,
                   int light, int overlay, int color) {
             new Emitter(this, u0, v0, dilation, entry, consumer, light, overlay, color).emit();
         }

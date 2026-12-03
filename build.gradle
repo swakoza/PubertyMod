@@ -42,6 +42,7 @@ def effectiveJavaVersion = versionConfig.java
 
 apply plugin: modernMinecraft ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
 apply plugin: 'maven-publish'
+apply from: "gradle/puberty-sources.gradle"
 
 repositories {
         maven { url = 'https://repo.redlance.org/public' }
@@ -71,17 +72,6 @@ def modernOverlayPaths = { ->
 	}
 	paths
 }
-def modernJavaSources = { ->
-	def overridden = modernOverlayPaths()
-	def sources = files(fileTree("src/versions/26.1/java") { exclude { e -> overridden.contains(e.relativePath.pathString) } })
-	// Later overlays win over earlier ones.
-	modernOverlays.eachWithIndex { dir, index ->
-		def laterPaths = [] as Set
-		modernOverlays.drop(index + 1).each { later -> fileTree(later).visit { if (!it.isDirectory()) laterPaths << it.relativePath.pathString } }
-		sources += files(fileTree(dir) { exclude { e -> laterPaths.contains(e.relativePath.pathString) } })
-	}
-	sources
-}
 if (modernMinecraft) {
 	sourceSets.main.java.setSrcDirs(["src/versions/26.1/java"])
 }
@@ -98,133 +88,6 @@ afterEvaluate {
 			jar.duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 		}
 	}
-}
-
-def versionSpecificJavaSources = []
-def excludedMainJava = []
-
-if (targetMinecraftVersion == "1.21.4" || targetMinecraftVersion == "1.21.6") {
-    excludedMainJava += ["com/swakoza/pubertymod/compat/PalPhysicsCompat.java"]
-    versionSpecificJavaSources += fileTree("src/compat/playeranimator/java")
-}
-if (targetMinecraftVersion == "1.21.10" || targetMinecraftVersion == "1.21.11") {
-    excludedMainJava += ["com/swakoza/pubertymod/compat/PalPhysicsCompat.java"]
-}
-
-
-if (targetMinecraftVersion == "1.21.10" || targetMinecraftVersion == "1.21.11") {
-    excludedMainJava += [
-        "com/swakoza/pubertymod/gui/screen/WardrobeBrowserScreen.java",
-        "com/swakoza/pubertymod/gui/screen/SwakozaPlayerListScreen.java",
-        "com/swakoza/pubertymod/compat/PreviewRenderCompat.java"
-    ]
-    versionSpecificJavaSources += fileTree("src/versions/1.21.11/java") {
-        if (targetMinecraftVersion == "1.21.10") {
-            exclude "com/swakoza/pubertymod/compat/PalPhysicsCompat.java"
-        }
-    }
-}
-
-if (targetMinecraftVersion == "1.21.10") {
-    versionSpecificJavaSources += fileTree("src/versions/1.21.10/java")
-	excludedMainJava += [
-			"com/swakoza/pubertymod/render/RenderLayerCompat.java"
-	]
-}
-
-if (targetMinecraftVersion == "1.21.6" || targetMinecraftVersion == "1.21.4") {
-	excludedMainJava += [
-			"com/swakoza/pubertymod/gui/SwakozaButton.java",
-			"com/swakoza/pubertymod/gui/SwakozaToggle.java",
-			"com/swakoza/pubertymod/gui/SwakozaSlider.java",
-			"com/swakoza/pubertymod/gui/SwakozaBreastPresetList.java",
-			"com/swakoza/pubertymod/gui/SwakozaPlayerList.java",
-			"com/swakoza/pubertymod/gui/screen/SwakozaBreastCustomizationScreen.java",
-			"com/swakoza/pubertymod/gui/screen/SwakozaCharacterSettingsScreen.java",
-			"com/swakoza/pubertymod/render/GenderLayer.java",
-			"com/swakoza/pubertymod/render/GenderArmorLayer.java",
-			"com/swakoza/pubertymod/render/RenderLayerCompat.java"
-	]
-}
-
-if (targetMinecraftVersion == "1.21.1") {
-	excludedMainJava += [
-			"com/swakoza/pubertymod/compat/ArmorTrimCompat.java",
-            "com/swakoza/pubertymod/compat/PalPhysicsCompat.java",
-            "com/swakoza/pubertymod/compat/AttachmentPoseSampler.java",
-            "com/swakoza/pubertymod/compat/PreviewRenderCompat.java",
-			"com/swakoza/pubertymod/gui/SwakozaButton.java",
-			"com/swakoza/pubertymod/gui/SwakozaToggle.java",
-			"com/swakoza/pubertymod/gui/SwakozaSlider.java",
-			"com/swakoza/pubertymod/gui/SwakozaBreastPresetList.java",
-			"com/swakoza/pubertymod/gui/SwakozaPlayerList.java",
-			"com/swakoza/pubertymod/gui/screen/SwakozaBreastCustomizationScreen.java",
-			"com/swakoza/pubertymod/gui/screen/SwakozaCharacterSettingsScreen.java",
-			"com/swakoza/pubertymod/main/SwakozaHelper.java",
-			"com/swakoza/pubertymod/mixins/ArmorStandEntityMixin.java",
-			"com/swakoza/pubertymod/mixins/ArmorStandEntityRendererMixin.java",
-			"com/swakoza/pubertymod/mixins/LivingEntityMixin.java",
-			"com/swakoza/pubertymod/mixins/LivingEntityRendererMixin.java",
-			"com/swakoza/pubertymod/mixins/LivingEntityRenderStateMixin.java",
-			"com/swakoza/pubertymod/mixins/PlayerRenderMixin.java",
-			"com/swakoza/pubertymod/render/GenderLayer.java",
-			"com/swakoza/pubertymod/render/GenderArmorLayer.java",
-			"com/swakoza/pubertymod/render/RenderLayerCompat.java",
-			"com/swakoza/pubertymod/render/SwakozaEntityRenderState.java",
-			"com/swakoza/pubertymod/mixins/PlayerEntityModelMixin.java"
-	]
-    excludedMainJava += [
-        "com/swakoza/pubertymod/compat/RenderTickCompat.java",
-        "com/swakoza/pubertymod/compat/ModelPartCompat.java"
-    ]
-    excludedMainJava += ["com/swakoza/pubertymod/compat/EntityCompat.java"]
-}
-
-if (targetMinecraftVersion == "1.21.6") {
-    excludedMainJava += ["com/swakoza/pubertymod/compat/EntityCompat.java"]
-	versionSpecificJavaSources += fileTree("src/versions/1.21.6/java")
-}
-
-if (targetMinecraftVersion == "1.21.10") {
-	versionSpecificJavaSources += fileTree("src/versions/1.21.6/java") {
-		include "com/swakoza/pubertymod/render/RenderLayerCompat.java"
-	}
-}
-
-if (targetMinecraftVersion == "1.21.4") {
-    excludedMainJava += ["com/swakoza/pubertymod/compat/PreviewRenderCompat.java"]
-	versionSpecificJavaSources += fileTree("src/versions/1.21.6/java") {
-		exclude "com/swakoza/pubertymod/gui/SwakozaBreastPresetList.java"
-        exclude "com/swakoza/pubertymod/compat/EntityCompat.java"
-	}
-	versionSpecificJavaSources += fileTree("src/versions/1.21.4/java")
-    excludedMainJava += [
-        "com/swakoza/pubertymod/compat/RenderTickCompat.java",
-        "com/swakoza/pubertymod/compat/ModelPartCompat.java"
-    ]
-    excludedMainJava += ["com/swakoza/pubertymod/compat/EntityCompat.java"]
-}
-
-if (targetMinecraftVersion == "1.21.1") {
-	versionSpecificJavaSources += fileTree("src/versions/1.21.6/java") {
-		exclude "com/swakoza/pubertymod/render/BodyShapeLayer.java"
-		exclude "com/swakoza/pubertymod/gui/SwakozaButton.java"
-		exclude "com/swakoza/pubertymod/gui/SwakozaBreastPresetList.java"
-        exclude "com/swakoza/pubertymod/compat/EntityCompat.java"
-		exclude "com/swakoza/pubertymod/render/GenderLayer.java"
-		exclude "com/swakoza/pubertymod/render/GenderArmorLayer.java"
-	}
-	versionSpecificJavaSources += fileTree("src/versions/1.21.4/java") {
-        exclude "com/swakoza/pubertymod/compat/PreviewRenderCompat.java"
-        exclude "com/swakoza/pubertymod/mixins/PreviewEntityRendererMixin.java"
-        exclude "com/swakoza/pubertymod/compat/RenderTickCompat.java"
-        exclude "com/swakoza/pubertymod/compat/ModelPartCompat.java"
-		exclude "com/swakoza/pubertymod/gui/SwakozaBreastPresetList.java"
-        exclude "com/swakoza/pubertymod/compat/EntityCompat.java"
-	}
-	versionSpecificJavaSources += fileTree("src/versions/1.21.1/java") {
-        exclude "com/swakoza/pubertymod/render/BreastDeformation.java"
-    }
 }
 
 dependencies {
@@ -265,6 +128,8 @@ processResources {
 	filesMatching("fabric.mod.json") {
 		expand inputs.properties
 	}
+	// Banners of earlier releases are kept for the README only.
+	exclude "assets/swakozas_puberty_mod/banner-*.png"
 
 	if (targetMinecraftVersion == "1.21.1" || targetMinecraftVersion == "1.21.4") {
 		from("src/versions/${targetMinecraftVersion}/resources")
@@ -284,13 +149,8 @@ tasks.withType(JavaCompile).configureEach {
 tasks.named("compileJava", JavaCompile).configure {
     // Release bytecode stays reviewable, without local variable and source line tables.
     it.options.debug = false
-	if (modernMinecraft) {
-		it.source = modernJavaSources()
-	} else if (!versionSpecificJavaSources.isEmpty()) {
-		it.source = files(fileTree("src/main/java") {
-			exclude excludedMainJava
-		}, versionSpecificJavaSources)
-	}
+	// See gradle/puberty-sources.gradle (shared with the NeoForge and Forge builds).
+	it.source = pubertyJavaSources(project, projectDir, targetMinecraftVersion, [])
 }
 
 java {
@@ -399,3 +259,23 @@ tasks.register("verifyConfigurationStorage", JavaExec) {
     mainClass = "com.swakoza.pubertymod.main.config.ConfigurationStorageTest"
 }
 tasks.named("check") { dependsOn tasks.named("verifyConfigurationStorage") }
+
+// Runs the remapped jar in a production-style Fabric client (intermediary names, mods from run-prod/mods).
+// Used to test together with mods that cannot be remapped into the dev environment.
+if (!modernMinecraft) {
+	configurations { productionRuntimeMods { transitive = false } }
+	dependencies { productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${effectiveFabricApiVersion}" }
+	tasks.register("prodClient", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+		mods.from(configurations.productionRuntimeMods)
+		mods.from(tasks.named("remapJar"))
+		runDir = file("run-prod")
+	}
+}
+
+// Same dev player every launch, so test settings (gender, sizes) persist.
+loom {
+	runs {
+		client { programArgs "--username", "Dev" }
+	}
+}
+

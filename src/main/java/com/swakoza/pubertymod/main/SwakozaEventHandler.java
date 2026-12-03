@@ -23,6 +23,8 @@
 
 package com.swakoza.pubertymod.main;
 
+import com.swakoza.pubertymod.platform.Network;
+
 import com.swakoza.pubertymod.gui.screen.SwakozaPlayerListScreen;
 import com.swakoza.pubertymod.gui.screen.WardrobeBrowserScreen;
 import com.swakoza.pubertymod.compat.KeyBindingCompat;
@@ -34,11 +36,6 @@ import com.swakoza.pubertymod.main.networking.SyncToServerPacket;
 import com.swakoza.pubertymod.main.networking.SwakozaSync;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
@@ -58,22 +55,14 @@ import java.util.UUID;
 
 @Environment(EnvType.CLIENT)
 public class SwakozaEventHandler {
-	public static final KeyBinding toggleEditGUI = KeyBindingHelper.registerKeyBinding(
-			KeyBindingCompat.create("key.swakozas_puberty_mod.gender_menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, SwakozaPubertyMod.id("generic")));
-	public static final KeyBinding editTargetPlayerGUI = KeyBindingHelper.registerKeyBinding(
-			KeyBindingCompat.create("key.swakozas_puberty_mod.target_player_menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, SwakozaPubertyMod.id("generic")));
+	public static final KeyBinding toggleEditGUI = KeyBindingCompat.create(
+			"key.swakozas_puberty_mod.gender_menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, SwakozaPubertyMod.id("generic"));
+	public static final KeyBinding editTargetPlayerGUI = KeyBindingCompat.create(
+			"key.swakozas_puberty_mod.target_player_menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, SwakozaPubertyMod.id("generic"));
 	private static long timer = 0;
 
-	public static void registerClientEvents() {
-		ClientEntityEvents.ENTITY_LOAD.register(SwakozaEventHandler::onEntityLoad);
-		ClientEntityEvents.ENTITY_UNLOAD.register(SwakozaEventHandler::onEntityUnload);
-		ClientTickEvents.END_CLIENT_TICK.register(SwakozaEventHandler::onClientTick);
-		ClientPlayConnectionEvents.DISCONNECT.register(SwakozaEventHandler::disconnect);
-		ClientPlayNetworking.registerGlobalReceiver(SyncToClientPacket.PACKET_ID, (packet, context) -> packet.handle(context.player()));
-		ClientPlayNetworking.registerGlobalReceiver(ExtraSyncToClientPacket.PACKET_ID, (packet, context) -> packet.handle(context.player()));
-	}
 
-	private static void onEntityLoad(Entity entity, World world) {
+	public static void onEntityLoad(Entity entity, World world) {
 		if(!world.isClient() || MinecraftClient.getInstance().player == null) return;
 		if(entity instanceof AbstractClientPlayerEntity plr) {
 			UUID uuid = plr.getUuid();
@@ -86,16 +75,16 @@ public class SwakozaEventHandler {
 		}
 	}
 
-	private static void onEntityUnload(Entity entity, World world) {
+	public static void onEntityUnload(Entity entity, World world) {
 		// note that we don't attempt to unload players; they're instead only ever unloaded once we leave a world
 		EntityConfig.ENTITY_CACHE.remove(entity.getUuid());
 	}
 
-	private static void onClientTick(MinecraftClient client) {
+	public static void onClientTick(MinecraftClient client) {
 		if(client.world == null || client.player == null) return;
 
 		// Only attempt to sync if the server will accept the packet, and only once every 5 ticks, or around 4 times a second
-		if(ClientPlayNetworking.canSend(SyncToServerPacket.PACKET_ID) && timer++ % 5 == 0) {
+		if(Network.canSendToServer(SyncToServerPacket.PACKET_ID) && timer++ % 5 == 0) {
 			PlayerConfig aPlr = SwakozaPubertyMod.getPlayerById(client.player.getUuid());
 			// sendToServer will only actually send a packet if any changes have been made that need to be synced,
 			// or if we haven't synced before.
@@ -135,7 +124,7 @@ public class SwakozaEventHandler {
 		client.setScreen(new WardrobeBrowserScreen(null, targetPlayer.getUuid()));
 	}
 
-	private static void disconnect(ClientPlayNetworkHandler networkHandler, MinecraftClient client) {
+	public static void disconnect(ClientPlayNetworkHandler networkHandler, MinecraftClient client) {
 		SwakozaPubertyMod.PLAYER_CACHE.clear();
 		SwakozaSync.clearRequestedPlayerData();
 		EntityConfig.ENTITY_CACHE.clear();

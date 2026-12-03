@@ -28,7 +28,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.TypeAdapter;
 import com.google.gson.stream.JsonWriter;
-import net.fabricmc.loader.api.FabricLoader;
+import com.swakoza.pubertymod.platform.Platform;
 
 import java.io.File;
 import java.io.FileReader;
@@ -60,7 +60,7 @@ public class BreastPresetConfiguration {
 
 	public BreastPresetConfiguration(String cfgName) {
 
-		Path saveDir = FabricLoader.getInstance().getConfigDir();
+		Path saveDir = Platform.configDir();
 		Path presetDir = presetDir(saveDir, CONFIG_DIR);
 		createDirectory(presetDir);
 		migratePresetFile(saveDir, cfgName, presetDir);
@@ -70,7 +70,7 @@ public class BreastPresetConfiguration {
 	public static BreastPresetConfiguration[] getBreastPresetConfigurationFiles() {
 		ArrayList<BreastPresetConfiguration> tmp = new ArrayList<>();
 
-		Path saveDir = FabricLoader.getInstance().getConfigDir();
+		Path saveDir = Platform.configDir();
 		Path presetDir = presetDir(saveDir, CONFIG_DIR);
 		createDirectory(presetDir);
 		migratePresetDirectory(saveDir, presetDir);

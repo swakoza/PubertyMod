@@ -27,7 +27,11 @@ import com.swakoza.pubertymod.main.entitydata.PlayerConfig;
 import com.swakoza.pubertymod.main.networking.RequestPlayerDataPacket;
 import com.swakoza.pubertymod.main.networking.SyncToServerPacket;
 import com.swakoza.pubertymod.main.networking.SwakozaSync;
+import com.swakoza.pubertymod.main.networking.ExtraSyncToClientPacket;
+import com.swakoza.pubertymod.main.networking.ExtraSyncToServerPacket;
+import com.swakoza.pubertymod.main.networking.SyncToClientPacket;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -40,7 +44,11 @@ public class SwakozaPubertyModServer implements ModInitializer {
         // while this class is named 'Server', this is actually a common code path,
         // so we can safely register here for both sides.
         SwakozaSounds.register();
-        SwakozaSync.registerPayloadTypes();
+        PayloadTypeRegistry.clientboundPlay().register(SyncToClientPacket.PACKET_ID, SyncToClientPacket.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SyncToServerPacket.PACKET_ID, SyncToServerPacket.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RequestPlayerDataPacket.PACKET_ID, RequestPlayerDataPacket.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ExtraSyncToClientPacket.PACKET_ID, ExtraSyncToClientPacket.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ExtraSyncToServerPacket.PACKET_ID, ExtraSyncToServerPacket.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SyncToServerPacket.PACKET_ID, (packet, context) -> packet.handle(context.player()));
         ServerPlayNetworking.registerGlobalReceiver(RequestPlayerDataPacket.PACKET_ID, (packet, context) -> packet.handle(context.player()));
         ServerPlayNetworking.registerGlobalReceiver(com.swakoza.pubertymod.main.networking.ExtraSyncToServerPacket.PACKET_ID, (packet, context) -> packet.handle(context.player()));

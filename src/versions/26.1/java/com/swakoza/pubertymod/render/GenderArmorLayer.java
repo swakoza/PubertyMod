@@ -32,8 +32,19 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.ArmorModelSet;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.util.ARGB;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -57,6 +68,8 @@ public class GenderArmorLayer<S extends HumanoidRenderState, M extends HumanoidM
 	protected final BreastModelBox rBoobArmor;
 	protected final BreastModelBox lTrim;
 	protected final BreastModelBox rTrim;
+	/** Chestplate models of the player's armor layer that draw the breast plates inside their body pass. */
+	private final List<BodyAttachment> attachedChestplates = new ArrayList<>();
 
 	public GenderArmorLayer(RenderLayerParent<S, M> render, EquipmentAssetManager equipmentModelLoader) {
 		super(render);
@@ -65,12 +78,96 @@ public class GenderArmorLayer<S extends HumanoidRenderState, M extends HumanoidM
 		this.rBoobArmor = new BreastModelBox(64, 32, 20, 17, 0, 0.0F, 0F, 4, 5, 3, 0.0F, false);
 		this.lTrim = new BreastModelBox(64, 32, 16, 17, -4F, 0.0F, 0F, 4, 5, 4, 0.001F, false);
 		this.rTrim = new BreastModelBox(64, 32, 20, 17, 0, 0.0F, 0F, 4, 5, 4, 0.001F, false);
+		attachToChestplateModels(render);
+	}
+
+	/**
+	 * Players: the breast plates are drawn inside the chestplate model's body pass, so they follow every
+	 * animation of the armor and are drawn in each of its passes (texture, dyed overlay, trim, glint) with
+	 * that pass's texture and colour.
+	 */
+	private void attachToChestplateModels(RenderLayerParent<S, M> render) {
+		if(!(render instanceof LivingEntityRenderer<?, ?, ?>)) return;
+		try {
+			for(RenderLayer<?, ?> layer : layers(render)) {
+				if(!(layer instanceof HumanoidArmorLayer<?, ?, ?>)) continue;
+				for(Field field : HumanoidArmorLayer.class.getDeclaredFields()) {
+					if(field.getType() != ArmorModelSet.class) continue;
+					field.setAccessible(true);
+					if(field.get(layer) instanceof ArmorModelSet<?> models && models.chest() instanceof PlayerModel chestplate) {
+						this.attachedChestplates.add(BodyAttachment.attachArmor(chestplate, this::renderAttachedPlates));
+					}
+				}
+			}
+		} catch(ReflectiveOperationException | RuntimeException e) {
+			SwakozaPubertyMod.LOGGER.warn("Breast armor stays a separate layer: the armor models were not found", e);
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private static List<RenderLayer<?, ?>> layers(Object renderer) throws IllegalAccessException {
+		for(Field field : LivingEntityRenderer.class.getDeclaredFields()) {
+			if(List.class.isAssignableFrom(field.getType())) {
+				field.setAccessible(true);
+				return (List<RenderLayer<?, ?>>) field.get(renderer);
+			}
+		}
+		return List.of();
+	}
+
+	/** True when this player's breast plates are drawn by the chestplate model itself. */
+	private boolean platesDrawnWithArmor(S state) {
+		if(!(state instanceof AvatarRenderState)) return false;
+		for(BodyAttachment chestplate : this.attachedChestplates) {
+			if(!chestplate.ownsBody()) return false;
+		}
+		return !this.attachedChestplates.isEmpty();
 	}
 
 	@Override
 	public void submit(PoseStack matrices, SubmitNodeCollector queue, int light, @Nonnull S state, float limbAngle, float limbDistance) {
 		if(state.chestEquipment.isEmpty()) return;
+		if(platesDrawnWithArmor(state)) return;
 		super.submit(matrices, queue, light, state, limbAngle, limbDistance);
+	}
+
+	/** Draws both breast plates into one pass of the chestplate model (see BodyAttachment). */
+	@SuppressWarnings("unchecked")
+	private void renderAttachedPlates(AvatarRenderState playerState, PoseStack.Pose body, VertexConsumer consumer, int light, int overlay, int color) {
+		S state = (S) playerState;
+		if(state.chestEquipment.isEmpty()) return;
+		LivingEntity entity = getEntity(state);
+		if(entity == null) return;
+		this.entityConfig = getConfig(entity);
+		if(this.entityConfig == null) return;
+		float tickProgress = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+		this.renderTickProgress = tickProgress;
+		if(!setupRender(entity, state, tickProgress)) return;
+		Equippable equippable = this.armorStack.get(DataComponents.EQUIPPABLE);
+		if(equippable == null || equippable.slot() != EquipmentSlot.CHEST) return;
+
+		float red = ARGB.redFloat(color), green = ARGB.greenFloat(color);
+		float blue = ARGB.blueFloat(color), alpha = ARGB.alphaFloat(color);
+		for(BreastSide side : BreastSide.values()) {
+			PoseStack matrices = new PoseStack();
+			matrices.last().pose().set(body.pose());
+			matrices.last().normal().set(body.normal());
+			setupTransformations(entity, state, null, matrices, side, false);
+			applyPlateTransform(state, matrices, side);
+			renderBox(side == BreastSide.LEFT ? this.lBoobArmor : this.rBoobArmor, matrices.last(), consumer, light, overlay,
+					red, green, blue, alpha, this.deformation, this.backPlane);
+		}
+	}
+
+	/** The plate sits just over the breast (and over the jacket layer when it is shown). */
+	private void applyPlateTransform(S state, PoseStack matrices, BreastSide side) {
+		if(getEntity(state) instanceof net.minecraft.world.entity.decoration.ArmorStand && this.entityConfig.hasJacketLayer()
+				|| state instanceof AvatarRenderState playerState && playerState.showJacket) {
+			matrices.translate(0, 0, -0.015f);
+			matrices.scale(1.05f, 1.05f, 1.05f);
+		}
+		matrices.translate(side == BreastSide.LEFT ? 0.001f : -0.001f, 0.015f, -0.015f);
+		matrices.scale(1.05f, 1f, 1f);
 	}
 
 	@Override
@@ -93,13 +190,7 @@ public class GenderArmorLayer<S extends HumanoidRenderState, M extends HumanoidM
 		boolean hasGlint = this.armorStack.hasFoil();
 		matrices.pushPose();
 		try {
-			if(getEntity(state) instanceof net.minecraft.world.entity.decoration.ArmorStand && this.entityConfig.hasJacketLayer()
-					|| state instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState playerState && playerState.showJacket) {
-				matrices.translate(0, 0, -0.015f);
-				matrices.scale(1.05f, 1.05f, 1.05f);
-			}
-			matrices.translate(side == BreastSide.LEFT ? 0.001f : -0.001f, 0.015f, -0.015f);
-			matrices.scale(1.05f, 1f, 1f);
+			applyPlateTransform(state, matrices, side);
 
 			BreastModelBox armorBox = side == BreastSide.LEFT ? this.lBoobArmor : this.rBoobArmor;
 			EquipmentClientInfo equipmentModel = this.equipmentModelLoader.get(assetKey);

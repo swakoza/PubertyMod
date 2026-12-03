@@ -12,7 +12,7 @@ import org.joml.Quaternionf;
 // Pivot-based modern animations already transform the vanilla torso model.
 @SuppressWarnings("removal")
 final class PalPhysicsCompatImpl {
-    private static final boolean BENDABLE_LOADED = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("bendable_cuboids");
+    private static final boolean BENDABLE_LOADED = com.swakoza.pubertymod.platform.Platform.isModLoaded("bendable_cuboids");
     private PalPhysicsCompatImpl() {}
 
     private static AvatarAnimManager activeManager(LivingEntity entity) {
@@ -39,6 +39,17 @@ final class PalPhysicsCompatImpl {
                 .scale(torso.scale.x, torso.scale.y, torso.scale.z);
         if (BENDABLE_LOADED && upperHalf) transform.translate(0, 0.375F, 0).rotateX(torso.bend).translate(0, -0.375F, 0);
         return TorsoPoseMath.sampleWorld(transform);
+    }
+
+    /** True while a PAL animation bends the torso or a leg (bendable_cuboids then draws those parts). */
+    static boolean isBending(LivingEntity entity) {
+        if (!BENDABLE_LOADED) return false;
+        AvatarAnimManager manager = activeManager(entity);
+        if (manager == null) return false;
+        for (String bone : new String[] {"torso", "left_leg", "right_leg"}) {
+            if (Math.abs(manager.get3DTransform(bone).bend) > 1.0E-3F) return true;
+        }
+        return false;
     }
 
     static void applyTorsoBend(LivingEntity entity, PoseStack matrices) {

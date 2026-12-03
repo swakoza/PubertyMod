@@ -5,43 +5,27 @@
 
 package com.swakoza.pubertymod.mixins;
 
-import com.swakoza.pubertymod.render.BodyShape;
+import com.swakoza.pubertymod.render.BodyAttachment;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
-import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 1.21.1: hides the vanilla torso (and, with wider hips, the legs) of players with a shaped body;
- * {@code BodyShapeLayer} draws them instead. The model is shared, so the flags are written every time.
+ * Tells the body attachment which player is about to be drawn. Runs at the very end of {@code setAngles},
+ * after vanilla and most animation mods; nothing here changes any part's transform.
  */
 @Environment(EnvType.CLIENT)
-@Mixin(PlayerEntityModel.class)
+@Mixin(value = PlayerEntityModel.class, priority = 1500)
 public abstract class PlayerEntityModelMixin<T extends LivingEntity> {
-	@Shadow @Final public ModelPart jacket;
-	@Shadow @Final public ModelPart leftPants;
-	@Shadow @Final public ModelPart rightPants;
-
 	@Inject(method = "setAngles(Lnet/minecraft/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
-	private void swakozapuberty$applyBodyShape(T entity, float limbAngle, float limbDistance, float animationProgress,
-	                                           float headYaw, float headPitch, CallbackInfo ci) {
-		PlayerEntityModel<?> model = (PlayerEntityModel<?>) (Object) this;
-		BodyShape shape = BodyShape.of(entity, entity.getEquippedStack(EquipmentSlot.LEGS));
-		boolean torso = shape != null;
-		boolean legs = torso && shape.shapesLegs();
-		model.body.hidden = torso;
-		this.jacket.hidden = torso;
-		model.leftLeg.hidden = legs;
-		model.rightLeg.hidden = legs;
-		this.leftPants.hidden = legs;
-		this.rightPants.hidden = legs;
+	private void swakozapuberty$prepareBody(T entity, float limbAngle, float limbDistance, float animationProgress,
+	                                        float headYaw, float headPitch, CallbackInfo ci) {
+		BodyAttachment owner = BodyAttachment.of((PlayerEntityModel<?>) (Object) this);
+		if (owner != null) owner.prepare(entity);
 	}
 }

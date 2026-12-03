@@ -44,6 +44,7 @@ import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.ArmorStandRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
@@ -107,6 +108,46 @@ public class GenderLayer<S extends HumanoidRenderState, M extends HumanoidModel<
 		this.rBreast = new BreastModelBox(64, 64, 20, 17, 0, 0.0F, 0F, 4, 5, 4, 0.0F, false);
 		this.lBreastWear = new OverlayModelBox(true, 64, 64, 17, 34, -4F, 0.0F, 0F, 4, 5, 3, 0.0F, false);
 		this.rBreastWear = new OverlayModelBox(false, 64, 64, 21, 34, 0, 0.0F, 0F, 4, 5, 3, 0.0F, false);
+		// Players: the breasts are drawn inside the body's own render pass (see BodyAttachment),
+		// so they follow every animation mod. Armor layers attach to the chestplate model instead.
+		if (!(this instanceof GenderArmorLayer) && render.getModel() instanceof PlayerModel playerModel) {
+			BodyAttachment.attach(playerModel, this::renderAttached);
+		}
+	}
+
+	/** True when this player's breasts are drawn by the body itself instead of by this layer. */
+	private boolean drawnWithBody(S state) {
+		if (this instanceof GenderArmorLayer || !(state instanceof AvatarRenderState)) return false;
+		if (!(getParentModel() instanceof PlayerModel playerModel)) return false;
+		BodyAttachment owner = BodyAttachment.of(playerModel);
+		return owner != null && owner.ownsBody();
+	}
+
+	@SuppressWarnings("unchecked")
+	private void renderAttached(AvatarRenderState playerState, PoseStack.Pose body, VertexConsumer consumer, int light, int overlay, int color) {
+		S state = (S) playerState;
+		LivingEntity entity = getEntity(state);
+		if (entity == null) return;
+		this.entityConfig = getConfig(entity);
+		if (this.entityConfig == null) return;
+		float tickProgress = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+		this.renderTickProgress = tickProgress;
+		if (!setupRender(entity, state, tickProgress)) return;
+		float alpha = ((color >>> 24) & 0xFF) / 255.0F;
+		for (BreastSide side : BreastSide.values()) {
+			PoseStack matrices = new PoseStack();
+			matrices.last().pose().set(body.pose());
+			matrices.last().normal().set(body.normal());
+			setupTransformations(entity, state, null, matrices, side, false);
+			BreastDeformation.Displacement deformation = this.deformation;
+			BreastDeformation.BackPlane backPlane = this.backPlane;
+			renderBox(side == BreastSide.LEFT ? this.lBreast : this.rBreast, matrices.last(), consumer, light, overlay, 1f, 1f, 1f, alpha, deformation, backPlane);
+			if (hasJacketLayer(state, entity)) {
+				matrices.translate(0, 0, -0.015f);
+				matrices.scale(1.05f, 1.05f, 1.05f);
+				renderBox(side == BreastSide.LEFT ? this.lBreastWear : this.rBreastWear, matrices.last(), consumer, light, overlay, 1f, 1f, 1f, alpha, deformation, backPlane);
+			}
+		}
 	}
 
 	@Override
@@ -125,6 +166,7 @@ public class GenderLayer<S extends HumanoidRenderState, M extends HumanoidModel<
 			int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
 			ModelPart body = getParentModel().body;
             TorsoPhysicsCompat.capture(entity, this.entityConfig, body);
+			if (drawnWithBody(state)) return;
 
 			matrices.pushPose();
 			try {
@@ -278,8 +320,13 @@ public class GenderLayer<S extends HumanoidRenderState, M extends HumanoidModel<
 	}
 
 	protected void setupTransformations(LivingEntity entity, S state, ModelPart body, PoseStack matrices, BreastSide side) {
+		setupTransformations(entity, state, body, matrices, side, true);
+	}
+
+	/** @param applyBody false when {@code matrices} already carries the body's transform (drawn inside the body) */
+	protected void setupTransformations(LivingEntity entity, S state, @Nullable ModelPart body, PoseStack matrices, BreastSide side, boolean applyBody) {
 		boolean left = side == BreastSide.LEFT;
-		body.translateAndRotate(matrices);
+		if (applyBody && body != null) body.translateAndRotate(matrices);
         PalPhysicsCompat.applyTorsoBend(entity, matrices, this.renderTickProgress,
                 BreastTorsoAttachment.followsUpperHalf(this.breastOffsetY, this.rawBustSize,
                         this.lBreast.posZ2 - this.lBreast.posZ1));

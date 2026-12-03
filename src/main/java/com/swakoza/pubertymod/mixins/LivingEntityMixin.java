@@ -23,20 +23,16 @@
 
 package com.swakoza.pubertymod.mixins;
 
-import com.swakoza.pubertymod.main.SwakozaPubertyMod;
 import com.swakoza.pubertymod.compat.EntityCompat;
-import com.swakoza.pubertymod.main.CustomHurtSoundManager;
-import com.swakoza.pubertymod.main.entitydata.PlayerConfig;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
+import com.swakoza.pubertymod.main.ClientHurtSound;
+import com.swakoza.pubertymod.main.GenderHurtSound;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundEvent;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -69,14 +65,8 @@ public abstract class LivingEntityMixin {
 		)
 	)
 	public void clientGenderHurtSound(DamageSource damageSource, CallbackInfo ci) {
-		MinecraftClient client = MinecraftClient.getInstance();
-		if(client.player == null || client.world == null) return;
-
-		if((LivingEntity)(Object)this instanceof PlayerEntity player) {
-			if(EntityCompat.getWorld(player).isClient()) {
-				this.playGenderHurtSound(player);
-			}
-		}
+		// Client classes stay in ClientHurtSound, so this method (merged into LivingEntity) is safe on servers.
+		ClientHurtSound.onDamaged((LivingEntity)(Object)this);
 	}
 
 	@Inject(
@@ -88,22 +78,7 @@ public abstract class LivingEntityMixin {
 	)
 	public void serverGenderHurtSound(ServerWorld world, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
 		if((LivingEntity)(Object)this instanceof PlayerEntity player) {
-			if(!EntityCompat.getWorld(player).isClient()) this.playGenderHurtSound(player);
-		}
-	}
-
-	@Unique
-	private void playGenderHurtSound(PlayerEntity player) {
-		PlayerConfig genderPlayer = SwakozaPubertyMod.getPlayerById(player.getUuid());
-		if(genderPlayer == null || !genderPlayer.hasHurtSounds()) return;
-
-		SoundEvent hurtSound = genderPlayer.getGender().getHurtSound();
-		if(hurtSound != null) {
-			if(EntityCompat.getWorld(player).isClient() && CustomHurtSoundManager.playRandom(player, genderPlayer.getCustomHurtSounds(), genderPlayer.getHurtSoundVolume(), genderPlayer.shouldOverlayHurtSounds())) {
-				return;
-			}
-			float pitch = (player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.2F + 1.0F;
-			player.playSound(hurtSound, genderPlayer.getHurtSoundVolume(), pitch);
+			if(!EntityCompat.getWorld(player).isClient()) GenderHurtSound.play(player);
 		}
 	}
 }

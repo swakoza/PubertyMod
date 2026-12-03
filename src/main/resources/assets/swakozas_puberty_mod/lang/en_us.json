@@ -186,6 +186,7 @@
 	"swakozas_puberty_mod.player_list.nearby": "Nearby",
 	"swakozas_puberty_mod.player_list.nobody": "Nobody found",
 	"swakozas_puberty_mod.player_list.select_hint": "Select a player on the left",
+	"swakozas_puberty_mod.player_list.no_world_hint": "Open a world to set up players",
 	"swakozas_puberty_mod.presets.inline_delete": "Delete «%s»?",
 	"swakozas_puberty_mod.presets.inline_overwrite": "Overwrite «%s»?",
 	"swakozas_puberty_mod.presets.save": "Save",

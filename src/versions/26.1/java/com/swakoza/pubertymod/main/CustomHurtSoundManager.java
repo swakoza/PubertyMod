@@ -1,6 +1,5 @@
 package com.swakoza.pubertymod.main;
 
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.sounds.JOrbisAudioStream;
 
 import javax.sound.sampled.AudioFormat;
@@ -29,7 +28,7 @@ public final class CustomHurtSoundManager {
     private CustomHurtSoundManager() {}
 
     public static Path getHurtSoundsDirectory() {
-        return FabricLoader.getInstance().getConfigDir().resolve("pubertymod").resolve("hurt_sounds");
+        return com.swakoza.pubertymod.platform.Platform.configDir().resolve("pubertymod").resolve("hurt_sounds");
     }
 
     public static void ensureSoundDirectory() {

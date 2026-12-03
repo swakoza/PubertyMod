@@ -1,0 +1,125 @@
+// NeoForge build of Puberty, for every Minecraft version the mod supports.
+//   ../../gradlew build copyJar -PtargetMinecraftVersion=1.21.11
+// The game code is shared with the Fabric build (../../src, see ../../gradle/puberty-sources.gradle); this
+// project adds only the NeoForge entry point and the NeoForge versions of Platform / Network.
+buildscript {
+	repositories {
+		maven { url = "https://maven.architectury.dev/" }
+		maven { url = "https://maven.fabricmc.net/" }
+		maven { url = "https://maven.neoforged.net/releases/" }
+		gradlePluginPortal()
+		mavenCentral()
+	}
+	dependencies {
+		classpath "dev.architectury:architectury-loom:1.17.495"
+	}
+}
+
+def mc = (findProperty("targetMinecraftVersion") ?: "1.21.11").toString()
+def root = file("../..")
+apply from: "$root/gradle/puberty-sources.gradle"
+def modern = pubertyIsModern(mc)
+
+def versions = [
+	"1.21.1" : [neoforge: "21.1.268",        yarn: "1.21.1+build.3",  anim: ["com.zigythebird.playeranim:PlayerAnimationLibNeo:1.1.6+mc.1.21.1", "dev.kosmx.player-anim:player-animation-lib-forge:2.0.4+1.21.1"]],
+	"1.21.4" : [neoforge: "21.4.161",        yarn: "1.21.4+build.8",  anim: ["dev.kosmx.player-anim:player-animation-lib-forge:2.0.5+1.21.4"]],
+	"1.21.6" : [neoforge: "21.6.20-beta",    yarn: "1.21.6+build.1",  anim: ["dev.kosmx.player-anim:player-animation-lib-forge:2.0.2+1.21.7"]],
+	"1.21.10": [neoforge: "21.10.64",        yarn: "1.21.10+build.2", anim: ["com.zigythebird.playeranim:PlayerAnimationLibNeo:1.1.3+mc.1.21.9"]],
+	"1.21.11": [neoforge: "21.11.48",        yarn: "1.21.11+build.5", anim: ["com.zigythebird.playeranim:PlayerAnimationLibNeo:1.1.13+mc.1.21.11"]],
+	"26.1"   : [neoforge: "26.1.0.19-beta",  anim: ["com.zigythebird.playeranim:PlayerAnimationLibNeo:1.2.10+mc.26.1"]],
+	"26.1.2" : [neoforge: "26.1.2.130",      anim: ["com.zigythebird.playeranim:PlayerAnimationLibNeo:1.2.10+mc.26.1"]],
+	"26.2"   : [neoforge: "26.2.0.95",       anim: ["com.zigythebird.playeranim:PlayerAnimationLibNeo:1.2.10+mc.26.2"]],
+	"26.3"   : [neoforge: "26.3.0.119",      anim: ["com.zigythebird.playeranim:PlayerAnimationLibNeo:1.2.10+mc.26.3"]],
+]
+def cfg = versions[mc]
+if (cfg == null) throw new GradleException("Unsupported Minecraft version ${mc}. Supported: ${versions.keySet().join(', ')}")
+// The 26.1 source tree covers 26.1 and 26.1.2.
+def sourceMc = mc == "26.1.2" ? "26.1" : mc
+
+apply plugin: modern ? "dev.architectury.loom-no-remap" : "dev.architectury.loom"
+
+def rootProps = new Properties()
+file("$root/gradle.properties").withInputStream { rootProps.load(it) }
+version = rootProps.mod_version
+group = rootProps.maven_group
+base { archivesName = "${rootProps.archives_base_name}-neoforge-${mc}" }
+
+repositories {
+	maven { url = "https://maven.neoforged.net/releases/" }
+	maven { url = "https://repo.redlance.org/public" }
+	maven { url = "https://maven.kosmx.dev/" }
+}
+
+// Fabric-only files of the shared tree; this project has its own versions.
+def fabricOnly = [
+	"com/swakoza/pubertymod/platform/Platform.java",
+	"com/swakoza/pubertymod/platform/Network.java",
+	"com/swakoza/pubertymod/main/FabricClientEntrypoint.java",
+	"com/swakoza/pubertymod/main/SwakozaPubertyModServer.java",
+]
+
+sourceSets {
+	// @Environment from Fabric Loader, compile time only (CLASS retention, never loaded at runtime).
+	stubs { java.srcDir "src/stubs/java" }
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${mc}"
+	if (!modern) {
+		mappings loom.layered {
+			it.mappings("net.fabricmc:yarn:${cfg.yarn}:v2")
+			it.mappings("dev.architectury:yarn-mappings-patch-neoforge:1.21+build.6")
+		}
+	}
+	neoForge "net.neoforged:neoforge:${cfg.neoforge}"
+	// 26.x PAL keeps its core in separate artifacts, so those builds take the dependencies along.
+	cfg.anim.each { modern ? compileOnly(it) : modCompileOnly(it) { transitive = false } }
+	compileOnly "com.google.code.findbugs:jsr305:3.0.2"
+	compileOnly sourceSets.stubs.output
+}
+
+def javaVersion = modern ? 25 : 21
+tasks.named("compileJava", JavaCompile).configure {
+	it.options.release = javaVersion
+	it.options.debug = false
+	it.source = pubertyJavaSources(project, root, sourceMc, fabricOnly) + files(fileTree(modern ? "src/mojang/java" : "src/yarn/java"))
+}
+tasks.named("compileStubsJava", JavaCompile).configure { it.options.release = javaVersion }
+
+def mcRange = [
+	"1.21.1": "[1.21.1,1.21.2)", "1.21.4": "[1.21.4,1.21.5)", "1.21.6": "[1.21.6,1.21.7)", "1.21.10": "[1.21.10,1.21.11)",
+	"1.21.11": "[1.21.11,1.21.12)", "26.1": "[26.1,26.1.1)", "26.1.2": "[26.1.2,26.1.3)", "26.2": "[26.2,26.2.1)", "26.3": "[26.3,26.3.1)"
+][mc]
+def mixinOverride = pubertyMixinOverride(root, sourceMc)
+processResources {
+	from("$root/src/main/resources") {
+		exclude "fabric.mod.json"
+		exclude "assets/swakozas_puberty_mod/banner-*.png" // banners of earlier releases, kept for the README
+		if (mixinOverride != null) exclude "swakozas_puberty_mod.mixins.json"
+	}
+	if (mixinOverride != null) from(mixinOverride)
+	// NeoForge 26.2+ replaced logoFile with iconFile (square) and bannerFile.
+	def logoEntries = ["26.2", "26.3"].contains(mc)
+			? 'iconFile = "assets/swakozas_puberty_mod/icon.png"\nbannerFile = "assets/swakozas_puberty_mod/banner.png"'
+			: 'logoFile = "assets/swakozas_puberty_mod/icon.png"'
+	def props = [version: project.version, mod_name: rootProps.mod_name, mc_range: mcRange,
+	             neoforge_range: "[${cfg.neoforge.tokenize('.').take(2).join('.')},)", logo_entries: logoEntries]
+	inputs.properties props
+	filesMatching("META-INF/neoforge.mods.toml") { expand props }
+}
+
+java {
+	sourceCompatibility = JavaVersion.toVersion(javaVersion)
+	targetCompatibility = JavaVersion.toVersion(javaVersion)
+}
+
+jar {
+	from(files("$root/LICENSE", "$root/COPYING", "$root/NOTICE")) { rename { "${it}_${base.archivesName.get()}" } }
+}
+
+def finalJar = tasks.findByName("remapJar") != null ? tasks.named("remapJar") : tasks.named("jar")
+tasks.register("copyJar", Copy) {
+	dependsOn finalJar
+	from(finalJar.flatMap { it.archiveFile })
+	into("$root/dist/neoforge-${mc}")
+}

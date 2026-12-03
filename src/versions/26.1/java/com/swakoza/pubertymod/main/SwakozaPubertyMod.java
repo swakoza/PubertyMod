@@ -34,21 +34,19 @@ import javax.annotation.Nullable;
 
 import com.mojang.logging.LogUtils;
 import com.swakoza.pubertymod.main.entitydata.PlayerConfig;
-import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import org.slf4j.Logger;
 
-public class SwakozaPubertyMod implements ClientModInitializer {
+/** Shared client state. Loader entry points: FabricClientEntrypoint, and the NeoForge / Forge mod classes. */
+public class SwakozaPubertyMod {
 	public static final String VERSION = "3.1";
   	public static final String MODID = "swakozas_puberty_mod";
 	public static final Logger LOGGER = LogUtils.getLogger();
 	public static final Map<UUID, PlayerConfig> PLAYER_CACHE = new HashMap<>();
 
-	@Override
-  	public void onInitializeClient() {
+  	public static void initClient() {
 		CustomHurtSoundManager.ensureSoundDirectory();
-		SwakozaEventHandler.registerClientEvents();
     }
 
 	public static @Nullable PlayerConfig getPlayerById(UUID id) {

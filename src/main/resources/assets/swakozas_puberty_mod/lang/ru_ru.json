@@ -186,6 +186,7 @@
 	"swakozas_puberty_mod.player_list.nearby": "Рядом",
 	"swakozas_puberty_mod.player_list.nobody": "Никого не найдено",
 	"swakozas_puberty_mod.player_list.select_hint": "Выберите игрока слева",
+	"swakozas_puberty_mod.player_list.no_world_hint": "Зайдите в мир, чтобы настроить игроков",
 	"swakozas_puberty_mod.presets.inline_delete": "Удалить «%s»?",
 	"swakozas_puberty_mod.presets.inline_overwrite": "Перезаписать «%s»?",
 	"swakozas_puberty_mod.presets.save": "Сохранить",

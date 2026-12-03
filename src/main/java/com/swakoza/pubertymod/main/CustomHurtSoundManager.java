@@ -1,6 +1,6 @@
 package com.swakoza.pubertymod.main;
 
-import net.fabricmc.loader.api.FabricLoader;
+import com.swakoza.pubertymod.platform.Platform;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.client.sound.OggAudioStream;
@@ -31,7 +31,7 @@ public final class CustomHurtSoundManager {
     private CustomHurtSoundManager() {}
 
     public static Path getHurtSoundsDirectory() {
-        return FabricLoader.getInstance().getConfigDir().resolve("pubertymod").resolve("hurt_sounds");
+        return Platform.configDir().resolve("pubertymod").resolve("hurt_sounds");
     }
 
     public static void ensureSoundDirectory() {

@@ -24,7 +24,10 @@
 package com.swakoza.pubertymod.main;
 
 import com.swakoza.pubertymod.main.entitydata.PlayerConfig;
+import com.swakoza.pubertymod.main.networking.ExtraSyncToClientPacket;
 import com.swakoza.pubertymod.main.networking.ExtraSyncToServerPacket;
+import com.swakoza.pubertymod.main.networking.SyncToClientPacket;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import com.swakoza.pubertymod.main.networking.RequestPlayerDataPacket;
 import com.swakoza.pubertymod.main.networking.SyncToServerPacket;
 import com.swakoza.pubertymod.main.networking.SwakozaSync;
@@ -41,7 +44,11 @@ public class SwakozaPubertyModServer implements ModInitializer {
         // while this class is named 'Server', this is actually a common code path,
         // so we can safely register here for both sides.
         SwakozaSounds.register();
-        SwakozaSync.registerPayloadTypes();
+        PayloadTypeRegistry.playS2C().register(SyncToClientPacket.PACKET_ID, SyncToClientPacket.CODEC);
+        PayloadTypeRegistry.playC2S().register(SyncToServerPacket.PACKET_ID, SyncToServerPacket.CODEC);
+        PayloadTypeRegistry.playC2S().register(RequestPlayerDataPacket.PACKET_ID, RequestPlayerDataPacket.CODEC);
+        PayloadTypeRegistry.playS2C().register(ExtraSyncToClientPacket.PACKET_ID, ExtraSyncToClientPacket.CODEC);
+        PayloadTypeRegistry.playC2S().register(ExtraSyncToServerPacket.PACKET_ID, ExtraSyncToServerPacket.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SyncToServerPacket.PACKET_ID, (packet, context) -> packet.handle(context.player()));
         ServerPlayNetworking.registerGlobalReceiver(RequestPlayerDataPacket.PACKET_ID, (packet, context) -> packet.handle(context.player()));
         ServerPlayNetworking.registerGlobalReceiver(ExtraSyncToServerPacket.PACKET_ID, (packet, context) -> packet.handle(context.player()));

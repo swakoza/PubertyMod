@@ -33,7 +33,6 @@ import com.swakoza.pubertymod.main.config.Configuration;
 import com.swakoza.pubertymod.main.entitydata.Breasts;
 import com.swakoza.pubertymod.main.entitydata.PlayerConfig;
 import it.unimi.dsi.fastutil.floats.FloatConsumer;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
@@ -89,14 +88,14 @@ public class SwakozaBreastCustomizationScreen extends BaseSwakozaScreen {
 
         this.addRenderableWidget(this.btnPresets = new SwakozaButton(contentX + tabWidth + 2, controlsPanelY() + 24, tabWidth - 1, 14,
                 Component.translatable("swakozas_puberty_mod.breast_customization.tab_presets"), button -> {
-            if (!FabricLoader.getInstance().isDevelopmentEnvironment()) {
+            if (!com.swakoza.pubertymod.platform.Platform.isDevelopment()) {
                 return;
             }
             currentTab = 1;
             this.presetList.refreshList();
             updatePresetTab();
         }));
-        if (!FabricLoader.getInstance().isDevelopmentEnvironment()) {
+        if (!com.swakoza.pubertymod.platform.Platform.isDevelopment()) {
             this.btnPresets.setTooltip(Tooltip.create(Component.translatable("swakozas_puberty_mod.coming_soon")));
         }
 

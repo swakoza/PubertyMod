@@ -1,0 +1,28 @@
+modLoader = "javafml"
+loaderVersion = "[${forge_major},)"
+license = "LGPL-3.0-only"
+issueTrackerURL = "https://github.com/swakoza/PubertyMod/issues"
+
+[[mods]]
+modId = "swakozas_puberty_mod"
+version = "${version}"
+displayName = "${mod_name}"
+authors = "swakoza"
+logoFile = "assets/swakozas_puberty_mod/icon.png"
+# Works with servers that have or don't have the mod (all channels are optional).
+displayTest = "IGNORE_ALL_VERSION"
+description = '''Adds configurable character gender, body appearance options, female hurt sounds, and per-player custom sound settings.'''
+
+[[dependencies.swakozas_puberty_mod]]
+modId = "forge"
+mandatory = true
+versionRange = "[${forge_major},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.swakozas_puberty_mod]]
+modId = "minecraft"
+mandatory = true
+versionRange = "${mc_range}"
+ordering = "NONE"
+side = "BOTH"

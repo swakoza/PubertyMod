@@ -1,14 +1,13 @@
 package com.swakoza.pubertymod.compat;
 
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.entity.LivingEntity;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
 
 /** Samples the active optional player animation library. */
 public final class PalPhysicsCompat {
-    private static final boolean PAL_LOADED = FabricLoader.getInstance().isModLoaded("player_animation_library");
-    private static final boolean PLAYER_ANIMATOR_LOADED = FabricLoader.getInstance().isModLoaded("playeranimator");
+    private static final boolean PAL_LOADED = com.swakoza.pubertymod.platform.Platform.isModLoaded("player_animation_library");
+    private static final boolean PLAYER_ANIMATOR_LOADED = com.swakoza.pubertymod.platform.Platform.isModLoaded("playeranimator");
 
     private PalPhysicsCompat() {
     }
