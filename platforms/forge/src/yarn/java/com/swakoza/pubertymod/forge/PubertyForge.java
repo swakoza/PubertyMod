@@ -14,6 +14,10 @@ import com.swakoza.pubertymod.main.networking.RequestPlayerDataPacket;
 import com.swakoza.pubertymod.main.networking.SwakozaSync;
 import com.swakoza.pubertymod.main.networking.SyncToClientPacket;
 import com.swakoza.pubertymod.main.networking.SyncToServerPacket;
+import com.swakoza.pubertymod.main.serverapi.AppearancePacket;
+import com.swakoza.pubertymod.main.serverapi.ClientServerApi;
+import com.swakoza.pubertymod.main.serverapi.HelloPacket;
+import com.swakoza.pubertymod.main.serverapi.PolicyPacket;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.network.packet.CustomPayload;
@@ -38,19 +42,47 @@ public final class PubertyForge {
             .payloadChannel()
             .play()
             .serverbound()
-            .addMain(SyncToServerPacket.PACKET_ID, SyncToServerPacket.CODEC, (packet, context) -> packet.handle(context.getSender()))
-            .addMain(RequestPlayerDataPacket.PACKET_ID, RequestPlayerDataPacket.CODEC, (packet, context) -> packet.handle(context.getSender()))
-            .addMain(ExtraSyncToServerPacket.PACKET_ID, ExtraSyncToServerPacket.CODEC, (packet, context) -> packet.handle(context.getSender()))
+            .addMain(SyncToServerPacket.PACKET_ID, SyncToServerPacket.CODEC, (packet, context) -> context.enqueueWork(() -> packet.handle(context.getSender())))
+            .addMain(RequestPlayerDataPacket.PACKET_ID, RequestPlayerDataPacket.CODEC, (packet, context) -> context.enqueueWork(() -> packet.handle(context.getSender())))
+            .addMain(ExtraSyncToServerPacket.PACKET_ID, ExtraSyncToServerPacket.CODEC, (packet, context) -> context.enqueueWork(() -> packet.handle(context.getSender())))
             .clientbound()
-            .addMain(SyncToClientPacket.PACKET_ID, SyncToClientPacket.CODEC, (packet, context) -> packet.handle(ClientAccess.player()))
-            .addMain(ExtraSyncToClientPacket.PACKET_ID, ExtraSyncToClientPacket.CODEC, (packet, context) -> packet.handle(ClientAccess.player()))
+            .addMain(SyncToClientPacket.PACKET_ID, SyncToClientPacket.CODEC, (packet, context) -> context.enqueueWork(() -> packet.handle(ClientAccess.player())))
+            .addMain(ExtraSyncToClientPacket.PACKET_ID, ExtraSyncToClientPacket.CODEC, (packet, context) -> context.enqueueWork(() -> packet.handle(ClientAccess.player())))
             .build();
+
+    /**
+     * The server API (docs/SERVER_API.md) on a channel of its own: Forge only uses a channel when the other side
+     * knows all of its packets, so servers without the API still get the main channel. Only server plugins answer
+     * it; a server with the mod ignores hello and never sends a policy.
+     */
+    public static final Channel<CustomPayload> API = ChannelBuilder.named(SwakozaPubertyMod.id("api"))
+            .networkProtocolVersion(1)
+            .optional()
+            .payloadChannel()
+            .play()
+            .serverbound()
+            .addMain(HelloPacket.PACKET_ID, HelloPacket.CODEC, (packet, context) -> {})
+            .clientbound()
+            .addMain(PolicyPacket.PACKET_ID, PolicyPacket.CODEC, (packet, context) -> context.enqueueWork(() -> ClientServerApi.onPolicy(packet)))
+            .bidirectional()
+            .addMain(AppearancePacket.PACKET_ID, AppearancePacket.CODEC, (packet, context) -> {
+                if (context.isClientSide()) context.enqueueWork(() -> ClientServerApi.onAppearance(packet, ClientAccess.player()));
+            })
+            .build();
+
+    /** The channel a payload travels on. */
+    public static Channel<CustomPayload> channelOf(CustomPayload.Id<?> id) {
+        return id == HelloPacket.PACKET_ID || id == PolicyPacket.PACKET_ID || id == AppearancePacket.PACKET_ID ? API : CHANNEL;
+    }
 
     public PubertyForge(FMLJavaModLoadingContext context) {
         RegisterEvent.getBus(context.getModBusGroup()).addListener(PubertyForge::register);
         PlayerEvent.StartTracking.BUS.addListener(PubertyForge::onStartTracking);
         PlayerEvent.PlayerLoggedInEvent.BUS.addListener(event -> {
             if (event.getEntity() instanceof ServerPlayerEntity player) SwakozaSync.sendKnownPlayersToClient(player);
+        });
+        PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(event -> {
+            if (event.getEntity() instanceof ServerPlayerEntity player) SwakozaSync.onPlayerLeft(player);
         });
         if (FMLEnvironment.dist == Dist.CLIENT) PubertyForgeClient.init(context);
     }

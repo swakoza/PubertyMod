@@ -2,7 +2,16 @@
 
 # Puberty
 
-Puberty is a fork of Wildfire's Gender Mod for Fabric, NeoForge, and Forge that lets you customize player models, movement physics, and hurt sounds. [Download Puberty 1.4](https://github.com/swakoza/PubertyMod/releases/tag/v1.4)
+Puberty is a fork of Wildfire's Gender Mod for Fabric, NeoForge, and Forge that lets you customize player models, movement physics, and hurt sounds. [Download Puberty 1.5](https://github.com/swakoza/PubertyMod/releases/tag/v1.5)
+
+## What's new in 1.5
+
+- **Every version from 1.21.1 to 26.3.** New builds for 1.21.3 (also 1.21.2) and 1.21.5; the 1.21.6 build also runs 1.21.7 and 1.21.8, the 1.21.10 build 1.21.9, and the 26.1 build 26.1.1. See the table under Install.
+- **Server plugin.** With the [PubertyCore](https://www.curseforge.com/minecraft/bukkit-plugins/puberty-core-female-gender-gender-for-players) plugin (Spigot, Paper, Purpur, Folia, behind Velocity too), servers share looks without the mod on the server, can lock a player's look, limit sizes and genders, and decide who may edit their own or others' looks. See [docs/SERVER_API.md](docs/SERVER_API.md).
+- **Server or local.** A toggle in the player browser switches between the server's looks and everyone as you set them yourself, at any time.
+- **Proxies.** Looks keep working when a proxy moves you to another server.
+- **Waist and hips for Male.** The figure sliders now work for every gender.
+- **Safer multiplayer.** Everything a server or another player sends is checked and limited; servers with the mod limit how often a player may send updates.
 
 ## What's new in 1.4
 
@@ -12,7 +21,7 @@ Puberty is a fork of Wildfire's Gender Mod for Fabric, NeoForge, and Forge that 
 
 ## Features
 
-- **Appearance.** Choose Male, Female, or Other for each player. Male uses the standard Minecraft body. Female and Other can customize breast size, separation, height, depth, and rotation, along with waist width, waist height, and hip width.
+- **Appearance.** Choose Male, Female, or Other for each player. Every gender can adjust waist width, waist height, and hip width. Female and Other can also customize breast size, separation, height, depth, and rotation.
 - **Breast physics.** Adjust bounce, softness, damping, and motion range. Tune the response to steps, jumps, side-to-side movement, turns, and gravity. Set the two sides to move independently. Control breast visibility and movement under chest armor. Compatible versions of PlayerAnimator or Player Animation Library can feed torso animations into the physics. Other animation mods and resource packs work as well.
 - **Hurt sounds.** Enable the built-in female hurt sound for Female and Other and adjust its volume. Add Ogg Vorbis `.ogg` files to `config/pubertymod/hurt_sounds` and select them per player. If you select several files, the mod picks one at random. You can also allow successive custom sounds to overlap.
 - **Presets.** Save, apply, overwrite, or delete a named set of appearance, physics, and sound settings.
@@ -27,12 +36,24 @@ Edits you make to other players affect your view. To share your own appearance a
 
 ## Install
 
-Install Fabric Loader with Fabric API, NeoForge, or Forge for your Minecraft version, then put the matching Puberty JAR in `mods`. The file name shows the loader and the Minecraft version: `Puberty-<loader>-<minecraft-version>-1.4.jar`.
+Install Fabric Loader with Fabric API, NeoForge, or Forge for your Minecraft version, then put the matching Puberty JAR in `mods`. The file name shows the loader and the Minecraft version: `Puberty-<loader>-<minecraft-version>-1.5.jar`.
 
-| Minecraft versions | Java |
-| --- | --- |
-| 1.21.1, 1.21.4, 1.21.6, 1.21.10, 1.21.11 | 21 |
-| 26.1, 26.1.2, 26.2, 26.3 | 25 |
+| Your Minecraft | Puberty JAR | Java |
+| --- | --- | --- |
+| 1.21.1 | 1.21.1 | 21 |
+| 1.21.2, 1.21.3 | 1.21.3 | 21 |
+| 1.21.4 | 1.21.4 | 21 |
+| 1.21.5 | 1.21.5 | 21 |
+| 1.21.6, 1.21.7, 1.21.8 | 1.21.6 | 21 |
+| 1.21.9, 1.21.10 | 1.21.10 | 21 |
+| 1.21.11 | 1.21.11 | 21 |
+| 26.1, 26.1.1 | 26.1 | 25 |
+| 26.1.2 | 26.1.2 | 25 |
+| 26.2 | 26.2 | 25 |
+| 26.3 | 26.3 | 25 |
+
+The same table holds for Fabric, NeoForge and Forge (Forge has no 1.21.2). Each JAR declares exactly these versions,
+so the loader refuses it on any other.
 
 ## Build from source
 
@@ -51,7 +72,7 @@ cd platforms/neoforge
 ../../gradlew build copyJar -PtargetMinecraftVersion=1.21.11
 ```
 
-On Windows, use `.\gradlew.bat` in place of `./gradlew`. Choose any Minecraft version listed above. Run `./gradlew buildAllVersions` to build all nine Fabric targets, or `tools/build_all.sh` to build all 27 JARs. Fabric JARs go in `dist/<minecraft-version>/`, NeoForge and Forge JARs in `dist/<loader>-<minecraft-version>/`.
+On Windows, use `.\gradlew.bat` in place of `./gradlew`. For `-PtargetMinecraftVersion`, use a version from the JAR column above. Run `./gradlew buildAllVersions` to build all eleven Fabric targets, or `tools/build_all.sh` to build all 33 JARs (`python tools/check_ranges.py` then checks that every Minecraft version is covered exactly once). Fabric JARs go in `dist/<minecraft-version>/`, NeoForge and Forge JARs in `dist/<loader>-<minecraft-version>/`.
 
 ## License and official downloads
 

@@ -30,5 +30,9 @@ public class FabricClientEntrypoint implements ClientModInitializer {
 		ClientPlayConnectionEvents.DISCONNECT.register(SwakozaEventHandler::disconnect);
 		ClientPlayNetworking.registerGlobalReceiver(SyncToClientPacket.PACKET_ID, (packet, context) -> packet.handle(context.player()));
 		ClientPlayNetworking.registerGlobalReceiver(ExtraSyncToClientPacket.PACKET_ID, (packet, context) -> packet.handle(context.player()));
+		ClientPlayNetworking.registerGlobalReceiver(com.swakoza.pubertymod.main.serverapi.PolicyPacket.PACKET_ID,
+				(packet, context) -> com.swakoza.pubertymod.main.serverapi.ClientServerApi.onPolicy(packet));
+		ClientPlayNetworking.registerGlobalReceiver(com.swakoza.pubertymod.main.serverapi.AppearancePacket.PACKET_ID,
+				(packet, context) -> com.swakoza.pubertymod.main.serverapi.ClientServerApi.onAppearance(packet, context.player()));
 	}
 }

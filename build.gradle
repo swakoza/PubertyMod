@@ -16,16 +16,20 @@ buildscript {
 }
 
 def targetMinecraftVersion = (findProperty("targetMinecraftVersion") ?: project.minecraft_version).toString()
+// minecraftDependency: the Minecraft versions each jar was tested on (a jar for 1.21.3 also runs 1.21.2,
+// 1.21.6 runs 1.21.7-1.21.8, 1.21.10 runs 1.21.9). Keep these exact: Fabric loads a jar on any version they allow.
 def versionConfigs = [
-		"1.21.1" : [yarn: "1.21.1+build.3", fabricApi: "0.116.11+1.21.1", loader: "0.19.2", java: 21, minecraftDependency: "~1.21.1"],
-		"1.21.4" : [yarn: "1.21.4+build.8", fabricApi: "0.119.4+1.21.4", loader: "0.19.2", java: 21, minecraftDependency: "~1.21.4"],
-		"1.21.6" : [yarn: "1.21.6+build.1", fabricApi: "0.128.2+1.21.6", loader: "0.19.2", java: 21, minecraftDependency: "~1.21.6"],
-		"1.21.10": [yarn: "1.21.10+build.2", fabricApi: "0.138.4+1.21.10", loader: "0.19.2", java: 21, minecraftDependency: "~1.21.10"],
-		"1.21.11": [yarn: "1.21.11+build.5", fabricApi: "0.141.3+1.21.11", loader: "0.19.2", java: 21, minecraftDependency: "~1.21.11"],
-		"26.1"   : [fabricApi: "0.149.1+26.1.2", loader: "0.19.3", java: 25, minecraftDependency: "~26.1"],
-		"26.1.2" : [fabricApi: "0.149.1+26.1.2", loader: "0.19.3", java: 25, minecraftDependency: "~26.1"],
-		"26.2"   : [fabricApi: "0.161.0+26.2", loader: "0.20.1", java: 25, minecraftDependency: "~26.2"],
-		"26.3"   : [fabricApi: "0.167.0+26.3", loader: "0.20.1", java: 25, minecraftDependency: "~26.3"]
+		"1.21.1" : [yarn: "1.21.1+build.3", fabricApi: "0.116.11+1.21.1", loader: "0.19.2", java: 21, minecraftDependency: "1.21.1"],
+		"1.21.3" : [yarn: "1.21.3+build.2", fabricApi: "0.114.1+1.21.3", loader: "0.19.2", java: 21, minecraftDependency: ">=1.21.2 <1.21.4"],
+		"1.21.4" : [yarn: "1.21.4+build.8", fabricApi: "0.119.4+1.21.4", loader: "0.19.2", java: 21, minecraftDependency: "1.21.4"],
+		"1.21.5" : [yarn: "1.21.5+build.1", fabricApi: "0.128.2+1.21.5", loader: "0.19.2", java: 21, minecraftDependency: "1.21.5"],
+		"1.21.6" : [yarn: "1.21.6+build.1", fabricApi: "0.128.2+1.21.6", loader: "0.19.2", java: 21, minecraftDependency: ">=1.21.6 <1.21.9"],
+		"1.21.10": [yarn: "1.21.10+build.2", fabricApi: "0.138.4+1.21.10", loader: "0.19.2", java: 21, minecraftDependency: ">=1.21.9 <1.21.11"],
+		"1.21.11": [yarn: "1.21.11+build.5", fabricApi: "0.141.3+1.21.11", loader: "0.19.2", java: 21, minecraftDependency: "1.21.11"],
+		"26.1"   : [fabricApi: "0.149.1+26.1.2", loader: "0.19.3", java: 25, minecraftDependency: ">=26.1 <26.1.2"],
+		"26.1.2" : [fabricApi: "0.149.1+26.1.2", loader: "0.19.3", java: 25, minecraftDependency: ">=26.1.2 <26.2"],
+		"26.2"   : [fabricApi: "0.161.0+26.2", loader: "0.20.1", java: 25, minecraftDependency: ">=26.2 <26.2.1"],
+		"26.3"   : [fabricApi: "0.167.0+26.3", loader: "0.20.1", java: 25, minecraftDependency: ">=26.3 <26.3.1"]
 ]
 def versionConfig = versionConfigs[targetMinecraftVersion]
 if (versionConfig == null) {
@@ -96,8 +100,8 @@ dependencies {
 		mappings "net.fabricmc:yarn:${versionConfig.yarn}:v2"
 		modImplementation "net.fabricmc:fabric-loader:${effectiveLoaderVersion}"
 		modImplementation "net.fabricmc.fabric-api:fabric-api:${effectiveFabricApiVersion}"
-        if (targetMinecraftVersion == "1.21.4" || targetMinecraftVersion == "1.21.6") {
-            def playerAnimatorVersion = targetMinecraftVersion == "1.21.4" ? "2.0.5+1.21.4" : "2.0.2+1.21.7"
+        if (["1.21.3", "1.21.4", "1.21.5", "1.21.6"].contains(targetMinecraftVersion)) {
+            def playerAnimatorVersion = [ "1.21.3": "2.0.2+1.21.3", "1.21.4": "2.0.5+1.21.4", "1.21.5": "2.0.2+1.21.5", "1.21.6": "2.0.2+1.21.7" ][targetMinecraftVersion]
             modCompileOnly "dev.kosmx.player-anim:player-animation-lib-fabric:${playerAnimatorVersion}"
         }
         if (targetMinecraftVersion == "1.21.10") {
@@ -131,8 +135,9 @@ processResources {
 	// Banners of earlier releases are kept for the README only.
 	exclude "assets/swakozas_puberty_mod/banner-*.png"
 
-	if (targetMinecraftVersion == "1.21.1" || targetMinecraftVersion == "1.21.4") {
-		from("src/versions/${targetMinecraftVersion}/resources")
+	if (["1.21.1", "1.21.3", "1.21.4", "1.21.5"].contains(targetMinecraftVersion)) {
+		// 1.21.3 and 1.21.5 share the 1.21.4 resources (mixin list)
+		from("src/versions/${["1.21.3", "1.21.5"].contains(targetMinecraftVersion) ? "1.21.4" : targetMinecraftVersion}/resources")
 		eachFile { details ->
 			if (details.path == "swakozas_puberty_mod.mixins.json"
 					&& details.file.absolutePath.replace('\\', '/').contains("/src/main/resources/")) {
@@ -248,6 +253,8 @@ tasks.named("check") {
 
 sourceSets.create("configVerification") {
     java.srcDir("src/verification/java")
+    // Tests that touch Minecraft classes come in Yarn (1.21.x) and Mojang (26.x) names.
+    java.srcDir(modernMinecraft ? "src/verification/mojang/java" : "src/verification/yarn/java")
     compileClasspath += sourceSets.main.output + configurations.testCompileClasspath
     runtimeClasspath += output + compileClasspath + configurations.testRuntimeClasspath
 }
@@ -259,6 +266,14 @@ tasks.register("verifyConfigurationStorage", JavaExec) {
     mainClass = "com.swakoza.pubertymod.main.config.ConfigurationStorageTest"
 }
 tasks.named("check") { dependsOn tasks.named("verifyConfigurationStorage") }
+tasks.register("verifyServerApi", JavaExec) {
+    group = "verification"
+    description = "Checks that server API packets decode safely (limits, random bytes)."
+    dependsOn tasks.named("configVerificationClasses")
+    classpath = sourceSets.configVerification.runtimeClasspath
+    mainClass = "com.swakoza.pubertymod.main.serverapi.ServerApiDecodeTest"
+}
+tasks.named("check") { dependsOn tasks.named("verifyServerApi") }
 
 // Runs the remapped jar in a production-style Fabric client (intermediary names, mods from run-prod/mods).
 // Used to test together with mods that cannot be remapped into the dev environment.

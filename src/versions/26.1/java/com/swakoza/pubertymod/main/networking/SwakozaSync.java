@@ -70,6 +70,16 @@ public class SwakozaSync {
         });
 	}
 
+	/**
+	 * A player left: a dedicated server forgets their look (they upload it again when they come back), so the
+	 * server does not keep one entry for every player that ever joined. The integrated server shares the cache
+	 * with its own client, so it keeps them.
+	 */
+	public static void onPlayerLeft(ServerPlayer player) {
+		MinecraftServer server = EntityCompat.getWorld(player).getServer();
+		if (server != null && server.isDedicatedServer()) com.swakoza.pubertymod.main.SwakozaPubertyMod.PLAYER_CACHE.remove(player.getUUID());
+	}
+
 	public static void sendKnownPlayersToClient(ServerPlayer sendTo) {
 		MinecraftServer server = EntityCompat.getWorld(sendTo).getServer();
 		server.getPlayerList().getPlayers().forEach((player) -> {
@@ -106,15 +116,22 @@ public class SwakozaSync {
 	@Environment(EnvType.CLIENT)
 	public static void sendToServer(PlayerConfig plr) {
 	    if(plr == null || !plr.needsSync) return;
-	    com.swakoza.pubertymod.platform.Network.sendToServer(new SyncToServerPacket(plr));
-	    if (com.swakoza.pubertymod.platform.Network.canSendToServer(ExtraSyncToServerPacket.PACKET_ID)) {
-	        com.swakoza.pubertymod.platform.Network.sendToServer(new ExtraSyncToServerPacket(plr));
-	    }
+	    // A server plugin speaking the server API gets one packet; everything else gets the original two.
+	    // The look as the player chose it, not as a server's limits show it to them.
+	    com.swakoza.pubertymod.main.serverapi.ServerRules.withoutLimits(() -> {
+	        if (!com.swakoza.pubertymod.main.serverapi.ClientServerApi.upload(plr)) {
+	            com.swakoza.pubertymod.platform.Network.sendToServer(new SyncToServerPacket(plr));
+	            if (com.swakoza.pubertymod.platform.Network.canSendToServer(ExtraSyncToServerPacket.PACKET_ID)) {
+	                com.swakoza.pubertymod.platform.Network.sendToServer(new ExtraSyncToServerPacket(plr));
+	            }
+	        }
+	    });
 	    plr.needsSync = false;
 	}
 
 	@Environment(EnvType.CLIENT)
 	public static void requestPlayerData(UUID uuid) {
+		if (!com.swakoza.pubertymod.main.serverapi.ServerRules.followsServer()) return;
 		if (!com.swakoza.pubertymod.platform.Network.canSendToServer(RequestPlayerDataPacket.PACKET_ID)) {
 			return;
 		}

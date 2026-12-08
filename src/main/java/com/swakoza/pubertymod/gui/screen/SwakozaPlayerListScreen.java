@@ -42,6 +42,8 @@ public class SwakozaPlayerListScreen extends Screen {
     private static final int PANEL_GAP = 10;
     private static final int LIST_HEADER_HEIGHT = 24;
     private static final int CHIP_WIDTH = 48;
+    /** Width of the server sync toggle on the player count row. */
+    private int syncWidth;
     private static final int PREVIEW_WIDTH = 92;
     private static boolean nearbyOnly;
     /** Remembered across openings so the list reopens on the same player. */
@@ -119,6 +121,24 @@ public class SwakozaPlayerListScreen extends Screen {
                 .setSelected(nearbyOnly);
         this.hint.register(nearby, Text.translatable("swakozas_puberty_mod.tooltip.nearby_players"));
 
+        // Server sync on/off: the server's looks (with its rules) or everyone as set on this computer.
+        Text syncServer = Text.translatable("swakozas_puberty_mod.player_list.sync_server");
+        Text syncLocal = Text.translatable("swakozas_puberty_mod.player_list.sync_local");
+        boolean followsServer = com.swakoza.pubertymod.main.serverapi.ServerRules.followsServer();
+        this.syncWidth = Math.max(this.textRenderer.getWidth(syncServer), this.textRenderer.getWidth(syncLocal)) + 12;
+        SwakozaButton sync = this.addDrawableChild(new SwakozaButton(lx + lw - 6 - this.syncWidth, ly + LIST_HEADER_HEIGHT + 1, this.syncWidth, 12,
+                followsServer ? syncServer : syncLocal, button -> {
+            boolean on = !com.swakoza.pubertymod.main.serverapi.ServerRules.followsServer();
+            com.swakoza.pubertymod.main.serverapi.ClientServerApi.setServerSync(on,
+                    this.client != null && this.client.player != null ? this.client.player.getUuid() : null,
+                    this.client != null && this.client.isIntegratedServerRunning());
+            this.clearAndInit();
+        }))
+                .setVariant(SwakozaButton.Variant.SEGMENT)
+                .setFillColor(SwakozaScreenStyle.ACCENT)
+                .setSelected(followsServer);
+        this.hint.register(sync, Text.translatable(followsServer ? "swakozas_puberty_mod.tooltip.sync_server" : "swakozas_puberty_mod.tooltip.sync_local"));
+
         int listTop = ly + LIST_HEADER_HEIGHT + 15;
         int listBottom = ly + panelHeight() - 3;
         this.playerList = new SwakozaPlayerList(this, lw - 4, listTop, listBottom);
@@ -178,6 +198,8 @@ public class SwakozaPlayerListScreen extends Screen {
     }
 
     public void openEditor(UUID uuid) {
+        UUID self = this.client != null && this.client.player != null ? this.client.player.getUuid() : null;
+        if (com.swakoza.pubertymod.main.serverapi.ServerRules.editBlockedReason(uuid, self) != null) return;
         select(uuid);
         if (this.client != null) {
             this.client.setScreen(new WardrobeBrowserScreen(this, uuid));
@@ -267,7 +289,7 @@ public class SwakozaPlayerListScreen extends Screen {
         int ph = panelHeight();
         int count = this.playerList == null ? 0 : this.playerList.entries().size();
         SwakozaScreenStyle.drawFittedText(ctx, this.textRenderer, Text.translatable("swakozas_puberty_mod.player_list.count", count),
-                lx + 7, ly + LIST_HEADER_HEIGHT + 4, listWidth() - 14, SwakozaScreenStyle.TEXT_DIM);
+                lx + 7, ly + LIST_HEADER_HEIGHT + 4, listWidth() - 18 - this.syncWidth, SwakozaScreenStyle.TEXT_DIM);
         if (count == 0) {
             SwakozaScreenStyle.drawCenteredText(ctx, this.textRenderer, Text.translatable("swakozas_puberty_mod.player_list.nobody"),
                     lx + listWidth() / 2, ly + ph / 2, listWidth() - 16, SwakozaScreenStyle.TEXT_DIM);

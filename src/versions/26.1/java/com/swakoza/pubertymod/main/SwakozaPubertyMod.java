@@ -43,7 +43,7 @@ public class SwakozaPubertyMod {
 	public static final String VERSION = "3.1";
   	public static final String MODID = "swakozas_puberty_mod";
 	public static final Logger LOGGER = LogUtils.getLogger();
-	public static final Map<UUID, PlayerConfig> PLAYER_CACHE = new HashMap<>();
+	public static final Map<UUID, PlayerConfig> PLAYER_CACHE = new java.util.concurrent.ConcurrentHashMap<>(); // client and integrated server share it
 
   	public static void initClient() {
 		CustomHurtSoundManager.ensureSoundDirectory();
@@ -55,6 +55,17 @@ public class SwakozaPubertyMod {
 
 	public static @Nonnull PlayerConfig getOrAddPlayerById(UUID id) {
 		return PLAYER_CACHE.computeIfAbsent(id, PlayerConfig::new);
+	}
+
+	/**
+	 * For data that arrives over the network: like {@link #getOrAddPlayerById}, but returns null instead of adding
+	 * a new player once the cache is full, so a server cannot grow it without bound with made-up UUIDs.
+	 */
+	public static @Nullable PlayerConfig getOrAddRemotePlayer(UUID id) {
+		PlayerConfig known = PLAYER_CACHE.get(id);
+		if (known != null) return known;
+		if (PLAYER_CACHE.size() >= com.swakoza.pubertymod.main.serverapi.ServerApi.MAX_REMOTE_PLAYERS) return null;
+		return getOrAddPlayerById(id);
 	}
 
   	public static Future<Optional<PlayerConfig>> loadGenderInfo(UUID uuid, boolean markForSync) {

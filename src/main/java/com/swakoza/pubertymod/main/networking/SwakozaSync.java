@@ -73,6 +73,16 @@ public class SwakozaSync {
         });
 	}
 
+	/**
+	 * A player left: a dedicated server forgets their look (they upload it again when they come back), so the
+	 * server does not keep one entry for every player that ever joined. The integrated server shares the cache
+	 * with its own client, so it keeps them.
+	 */
+	public static void onPlayerLeft(ServerPlayerEntity player) {
+		MinecraftServer server = EntityCompat.getWorld(player).getServer();
+		if (server != null && server.isDedicated()) com.swakoza.pubertymod.main.SwakozaPubertyMod.PLAYER_CACHE.remove(player.getUuid());
+	}
+
 	public static void sendKnownPlayersToClient(ServerPlayerEntity sendTo) {
 		MinecraftServer server = EntityCompat.getWorld(sendTo).getServer();
 		server.getPlayerManager().getPlayerList().forEach((player) -> {
@@ -109,15 +119,22 @@ public class SwakozaSync {
 	@Environment(EnvType.CLIENT)
 	public static void sendToServer(PlayerConfig plr) {
 	    if(plr == null || !plr.needsSync) return;
-	    Network.sendToServer(new SyncToServerPacket(plr));
-	    if (Network.canSendToServer(ExtraSyncToServerPacket.PACKET_ID)) {
-	        Network.sendToServer(new ExtraSyncToServerPacket(plr));
-	    }
+	    // A server plugin speaking the server API gets one packet; everything else gets the original two.
+	    // The look as the player chose it, not as a server's limits show it to them.
+	    com.swakoza.pubertymod.main.serverapi.ServerRules.withoutLimits(() -> {
+	        if (!com.swakoza.pubertymod.main.serverapi.ClientServerApi.upload(plr)) {
+	            Network.sendToServer(new SyncToServerPacket(plr));
+	            if (Network.canSendToServer(ExtraSyncToServerPacket.PACKET_ID)) {
+	                Network.sendToServer(new ExtraSyncToServerPacket(plr));
+	            }
+	        }
+	    });
 	    plr.needsSync = false;
 	}
 
 	@Environment(EnvType.CLIENT)
 	public static void requestPlayerData(UUID uuid) {
+		if (!com.swakoza.pubertymod.main.serverapi.ServerRules.followsServer()) return;
 		if (!Network.canSendToServer(RequestPlayerDataPacket.PACKET_ID)) {
 			return;
 		}

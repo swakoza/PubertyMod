@@ -8,7 +8,7 @@ OUT="dist/release-${VERSION}"
 LOGS="dist/logs"  # not build/: gradle clean deletes it
 mkdir -p "$OUT" "$LOGS"
 FAILED=()
-for mc in 1.21.1 1.21.4 1.21.6 1.21.10 1.21.11 26.1 26.1.2 26.2 26.3; do
+for mc in 1.21.1 1.21.3 1.21.4 1.21.5 1.21.6 1.21.10 1.21.11 26.1 26.1.2 26.2 26.3; do
   echo "=== fabric $mc"
   if ./gradlew clean build copyVersionedJar -PtargetMinecraftVersion=$mc --console=plain > $LOGS/fabric-$mc.log 2>&1; then
     cp dist/$mc/Puberty-fabric-$mc-$VERSION.jar "$OUT/"

@@ -36,6 +36,11 @@ public abstract class ConfigKey<TYPE> {
         this.defaultValue = defaultValue;
     }
 
+    /** The name in the config file (and in the server API, see docs/SERVER_API.md). */
+    public String getKey() {
+        return key;
+    }
+
     public TYPE getDefault() {
         return defaultValue;
     }

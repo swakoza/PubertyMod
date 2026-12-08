@@ -32,6 +32,7 @@ public class RequestPlayerDataPacket implements CustomPacketPayload {
     }
 
     public void handle(ServerPlayer player) {
+        if (player == null || !ServerGuard.allowRequest(player)) return;
         PlayerConfig playerConfig = SwakozaPubertyMod.getPlayerById(this.targetUuid);
         if (playerConfig != null) {
             SwakozaSync.sendToClient(player, playerConfig);

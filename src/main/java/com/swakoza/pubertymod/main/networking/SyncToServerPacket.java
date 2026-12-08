@@ -25,7 +25,8 @@ public class SyncToServerPacket extends SyncPacket {
     }
 
     public void handle(ServerPlayerEntity player) {
-        if (player.getUuid().equals(uuid)) {
+        // Only the sender's own look, and not too often (it is passed on to everyone).
+        if (player != null && player.getUuid().equals(uuid) && ServerGuard.allowUpload(player)) {
             PlayerConfig plr = SwakozaPubertyMod.getOrAddPlayerById(uuid);
             updatePlayerFromPacket(plr);
             SwakozaSync.sendToAllClients(player, plr);

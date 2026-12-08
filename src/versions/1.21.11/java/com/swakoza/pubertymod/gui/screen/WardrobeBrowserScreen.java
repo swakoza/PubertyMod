@@ -243,6 +243,8 @@ public class WardrobeBrowserScreen extends BaseSwakozaScreen {
                     .setVariant(SwakozaButton.Variant.SEGMENT)
                     .setFillColor(SwakozaScreenStyle.genderColor(gender))
                     .setSelected(player.getGender() == gender)
+                    // A gender the server does not allow can't be chosen for our own look there.
+                    .setActive(com.swakoza.pubertymod.main.serverapi.ServerRules.limitsFor(player.uuid).allowsGender(gender.ordinal()))
                     .setTextColor(SwakozaScreenStyle.genderColor(gender));
             this.hint.register(button, Text.translatable("swakozas_puberty_mod.tooltip.gender_" + gender.name().toLowerCase(Locale.ROOT)));
         }
@@ -295,7 +297,9 @@ public class WardrobeBrowserScreen extends BaseSwakozaScreen {
 
     private void addAppearanceControls(PlayerConfig player, Builder content) {
         if (!player.getGender().canHaveBreasts()) {
-            addMaleStub(player, content);
+            // Male: no breasts, but the waist and hips can still be shaped.
+            addFigureControls(player, content);
+            addMaleStub(player, content, false);
             return;
         }
         Breasts breasts = player.getBreasts();
@@ -315,6 +319,10 @@ public class WardrobeBrowserScreen extends BaseSwakozaScreen {
         content.slider(Configuration.BREASTS_OFFSET_Z, "swakozas_puberty_mod.editor.depth", breasts.getZOffset(),
                 breasts::updateZOffset, v -> number(v * 10), "swakozas_puberty_mod.tooltip.depth", null);
 
+        addFigureControls(player, content);
+    }
+
+    private void addFigureControls(PlayerConfig player, Builder content) {
         content.group("swakozas_puberty_mod.editor.group.figure");
         content.extra(player, ExtraSetting.WAIST, "swakozas_puberty_mod.editor.waist", v -> number(v * 10), null);
         content.extra(player, ExtraSetting.WAIST_HEIGHT, "swakozas_puberty_mod.editor.waist_height",
@@ -324,7 +332,7 @@ public class WardrobeBrowserScreen extends BaseSwakozaScreen {
 
     private void addPhysicsControls(PlayerConfig player, Builder content) {
         if (!player.getGender().canHaveBreasts()) {
-            addMaleStub(player, content);
+            addMaleStub(player, content, true);
             return;
         }
         BooleanSupplier physics = player::hasBreastPhysics;
@@ -379,8 +387,9 @@ public class WardrobeBrowserScreen extends BaseSwakozaScreen {
         content.text(Text.literal("config/pubertymod/hurt_sounds"), SwakozaScreenStyle.TEXT_DIM);
     }
 
-    private void addMaleStub(PlayerConfig player, Builder content) {
-        int top = Math.max(8, viewportHeight() / 2 - 34);
+    /** "No breasts for the male gender" + a button to switch; centred when it is the only thing in the tab. */
+    private void addMaleStub(PlayerConfig player, Builder content, boolean centred) {
+        int top = centred ? Math.max(8, viewportHeight() / 2 - 34) : 14;
         content.gap(top);
         content.centered(Text.literal(SwakozaScreenStyle.genderSymbol(Gender.MALE)), SwakozaScreenStyle.GENDER_MALE);
         content.centered(Text.translatable("swakozas_puberty_mod.editor.no_breasts.line1"), SwakozaScreenStyle.TEXT_MUTED);
@@ -691,6 +700,14 @@ public class WardrobeBrowserScreen extends BaseSwakozaScreen {
     @Override
     public void tick() {
         super.tick();
+        // The server may take editing away while the editor is open (lock, policy): leave without saving.
+        UUID self = this.client != null && this.client.player != null ? this.client.player.getUuid() : null;
+        String blocked = com.swakoza.pubertymod.main.serverapi.ServerRules.editBlockedReason(this.playerUUID, self);
+        if (blocked != null) {
+            if (this.client != null && this.client.player != null) this.client.player.sendMessage(Text.translatable(blocked), true);
+            MinecraftClient.getInstance().setScreen(this.parent);
+            return;
+        }
         if (this.statusTicks > 0) this.statusTicks--;
         if (this.resetArmedTicks > 0 && --this.resetArmedTicks == 0) {
             updateResetButton();

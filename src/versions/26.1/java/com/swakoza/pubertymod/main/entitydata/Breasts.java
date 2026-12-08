@@ -36,6 +36,16 @@ public class Breasts {
     private float xOffset = Configuration.BREASTS_OFFSET_X.getDefault(), yOffset = Configuration.BREASTS_OFFSET_Y.getDefault(), zOffset = Configuration.BREASTS_OFFSET_Z.getDefault();
     private float cleavage = Configuration.BREASTS_CLEAVAGE.getDefault();
     private boolean uniboob = Configuration.BREASTS_UNIBOOB.getDefault();
+    /** Whose breasts these are when they belong to a player: the server's limits may apply on our screen. */
+    private java.util.UUID owner;
+
+    void limitFor(java.util.UUID owner) {
+        this.owner = owner;
+    }
+
+    private float limited(ConfigKey<?> key, float value) {
+        return this.owner == null ? value : com.swakoza.pubertymod.main.serverapi.ServerRules.limitsFor(this.owner).clamp(key.getKey(), value);
+    }
 
     private <VALUE> boolean updateValue(ConfigKey<VALUE> key, VALUE value, Consumer<VALUE> setter) {
         if (key.validate(value)) {
@@ -53,7 +63,7 @@ public class Breasts {
      * @return  A {@code float} between {@code -1f} and {@code 1f}
      */
     public float getXOffset() {
-        return xOffset;
+        return limited(Configuration.BREASTS_OFFSET_X, xOffset);
     }
 
     /**
@@ -71,7 +81,7 @@ public class Breasts {
      * @return  A {@code float} between {@code -1f} and {@code 1f}
      */
     public float getYOffset() {
-        return yOffset;
+        return limited(Configuration.BREASTS_OFFSET_Y, yOffset);
     }
 
     /**
@@ -87,7 +97,7 @@ public class Breasts {
      * @return  A {@code float} between {@code 0f} and {@code 1f}
      */
     public float getZOffset() {
-        return zOffset;
+        return limited(Configuration.BREASTS_OFFSET_Z, zOffset);
     }
 
     /**
@@ -103,7 +113,7 @@ public class Breasts {
      * @return  A {@code float} between {@code 0f} and {@code 0.1f}
      */
     public float getCleavage() {
-        return cleavage;
+        return limited(Configuration.BREASTS_CLEAVAGE, cleavage);
     }
 
     /**

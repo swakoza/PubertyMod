@@ -40,7 +40,7 @@ public record BodyShape(float waist, float hips, float waistY) {
         LivingEntity entity = accessor.swakozapuberty$getEntity();
         if (!(entity instanceof Player)) return null;
         EntityConfig config = EntityConfig.getEntity(entity);
-        if (config == null || !config.getGender().canHaveBreasts()) return null;
+        if (config == null) return null; // any gender: the male body can be shaped too
 
         float waist = config.getExtra(ExtraSetting.WAIST);
         float hips = config.getExtra(ExtraSetting.HIPS);

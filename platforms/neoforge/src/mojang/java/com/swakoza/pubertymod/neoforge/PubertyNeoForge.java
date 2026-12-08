@@ -14,6 +14,16 @@ import com.swakoza.pubertymod.main.networking.RequestPlayerDataPacket;
 import com.swakoza.pubertymod.main.networking.SwakozaSync;
 import com.swakoza.pubertymod.main.networking.SyncToClientPacket;
 import com.swakoza.pubertymod.main.networking.SyncToServerPacket;
+import com.swakoza.pubertymod.main.serverapi.AppearancePacket;
+import com.swakoza.pubertymod.main.serverapi.ClientServerApi;
+import com.swakoza.pubertymod.main.serverapi.HelloPacket;
+import com.swakoza.pubertymod.main.serverapi.PolicyPacket;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadHandler;
+import java.lang.reflect.Method;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,6 +47,9 @@ public final class PubertyNeoForge {
         NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedInEvent.class, event -> {
             if (event.getEntity() instanceof ServerPlayer player) SwakozaSync.sendKnownPlayersToClient(player);
         });
+        NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event -> {
+            if (event.getEntity() instanceof ServerPlayer player) SwakozaSync.onPlayerLeft(player);
+        });
         if (dist.isClient()) PubertyNeoForgeClient.init(modBus, container);
     }
 
@@ -57,6 +70,36 @@ public final class PubertyNeoForge {
                 (packet, context) -> packet.handle(context.player()));
         registrar.playToClient(ExtraSyncToClientPacket.PACKET_ID, ExtraSyncToClientPacket.CODEC,
                 (packet, context) -> packet.handle(context.player()));
+
+        // Server API (docs/SERVER_API.md). Only server plugins answer it; a server with the mod ignores hello and
+        // never sends a policy, so its clients keep using the packets above.
+        registrar.playToServer(HelloPacket.PACKET_ID, HelloPacket.CODEC, (packet, context) -> {});
+        registrar.playToClient(PolicyPacket.PACKET_ID, PolicyPacket.CODEC, (packet, context) -> ClientServerApi.onPolicy(packet));
+        playBidirectional(registrar, AppearancePacket.PACKET_ID, AppearancePacket.CODEC, (packet, context) -> {
+            if (context.flow() == PacketFlow.CLIENTBOUND) ClientServerApi.onAppearance(packet, context.player());
+        });
+    }
+
+    /**
+     * Registers {@code handler} for both directions. NeoForge 21.9+ takes the client handler as a 4th argument (its
+     * 3-argument version only covers the server side and the client then refuses to start). Found by signature,
+     * like the 1.21 build, so the code stays the same if the API moves again.
+     */
+    private static <T extends CustomPacketPayload> void playBidirectional(PayloadRegistrar registrar, CustomPacketPayload.Type<T> id,
+            StreamCodec<? super RegistryFriendlyByteBuf, T> codec, IPayloadHandler<T> handler) {
+        for (Method method : PayloadRegistrar.class.getMethods()) {
+            Class<?>[] types = method.getParameterTypes();
+            if (method.getName().equals("playBidirectional") && types.length == 4
+                    && types[2] == IPayloadHandler.class && types[3] == IPayloadHandler.class) {
+                try {
+                    method.invoke(registrar, id, codec, handler, handler);
+                    return;
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("Could not register " + id.id(), e);
+                }
+            }
+        }
+        registrar.playBidirectional(id, codec, handler);
     }
 
     private static void onStartTracking(PlayerEvent.StartTracking event) {

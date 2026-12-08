@@ -49,11 +49,22 @@ public class SwakozaPubertyModServer implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(RequestPlayerDataPacket.PACKET_ID, RequestPlayerDataPacket.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ExtraSyncToClientPacket.PACKET_ID, ExtraSyncToClientPacket.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ExtraSyncToServerPacket.PACKET_ID, ExtraSyncToServerPacket.CODEC);
+        // Server API (docs/SERVER_API.md). Only the types are registered here: the mod's own server keeps using the
+        // original packets, so it registers no receivers and clients only use these with a server plugin.
+        PayloadTypeRegistry.serverboundPlay().register(com.swakoza.pubertymod.main.serverapi.HelloPacket.PACKET_ID,
+                com.swakoza.pubertymod.main.serverapi.HelloPacket.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(com.swakoza.pubertymod.main.serverapi.AppearancePacket.PACKET_ID,
+                com.swakoza.pubertymod.main.serverapi.AppearancePacket.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(com.swakoza.pubertymod.main.serverapi.PolicyPacket.PACKET_ID,
+                com.swakoza.pubertymod.main.serverapi.PolicyPacket.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(com.swakoza.pubertymod.main.serverapi.AppearancePacket.PACKET_ID,
+                com.swakoza.pubertymod.main.serverapi.AppearancePacket.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SyncToServerPacket.PACKET_ID, (packet, context) -> packet.handle(context.player()));
         ServerPlayNetworking.registerGlobalReceiver(RequestPlayerDataPacket.PACKET_ID, (packet, context) -> packet.handle(context.player()));
         ServerPlayNetworking.registerGlobalReceiver(com.swakoza.pubertymod.main.networking.ExtraSyncToServerPacket.PACKET_ID, (packet, context) -> packet.handle(context.player()));
         EntityTrackingEvents.START_TRACKING.register(this::onBeginTracking);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> SwakozaSync.sendKnownPlayersToClient(handler.player));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> SwakozaSync.onPlayerLeft(handler.player));
     }
 
     private void onBeginTracking(Entity tracked, ServerPlayer syncTo) {

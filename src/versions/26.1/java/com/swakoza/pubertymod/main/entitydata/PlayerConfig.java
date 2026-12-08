@@ -60,6 +60,7 @@ public class PlayerConfig extends EntityConfig {
 	public PlayerConfig(UUID uuid, Gender gender) {
 		super(uuid);
 		this.gender = gender;
+		this.breasts.limitFor(uuid);
 		this.cfg = new Configuration("pubertymod", this.uuid.toString(), "SwakozaPubertyMod");
 		this.cfg.set(Configuration.USERNAME, this.uuid);
 		this.cfg.set(Configuration.GENDER, gender);
@@ -291,7 +292,14 @@ public class PlayerConfig extends EntityConfig {
 		}
 	}
 
+	/** Saves the player's own values as they chose them, not as the server's limits show them. */
 	public static void saveGenderInfo(PlayerConfig plr) {
+		com.swakoza.pubertymod.main.serverapi.ServerRules.withoutLimits(() -> saveChosenValues(plr));
+	}
+
+	private static void saveChosenValues(PlayerConfig plr) {
+		// A look the server forces is only kept in memory; it never replaces the player's own file.
+		if (com.swakoza.pubertymod.main.serverapi.ServerRules.isLocked(plr.uuid)) return;
 		Configuration config = plr.getConfig();
 		config.set(Configuration.USERNAME, plr.uuid);
 		config.set(Configuration.GENDER, plr.getGender());
@@ -331,5 +339,33 @@ public class PlayerConfig extends EntityConfig {
 
 	public enum SyncStatus {
 		CACHED, SYNCED, UNKNOWN
+	}
+
+	// ---- the server's limits (ServerRules#limitsFor): only for our own look, only on our screen ----
+
+	@Override
+	public @Nonnull Gender getGender() {
+		com.swakoza.pubertymod.main.serverapi.ServerLimits limits = com.swakoza.pubertymod.main.serverapi.ServerRules.limitsFor(this.uuid);
+		return limits.isEmpty() ? this.gender : Gender.values()[limits.gender(this.gender.ordinal())];
+	}
+
+	@Override
+	public float getBustSize() {
+		return com.swakoza.pubertymod.main.serverapi.ServerRules.limitsFor(this.uuid).clamp(Configuration.BUST_SIZE.getKey(), this.pBustSize);
+	}
+
+	@Override
+	public float getBounceMultiplier() {
+		return com.swakoza.pubertymod.main.serverapi.ServerRules.limitsFor(this.uuid).clamp(Configuration.BOUNCE_MULTIPLIER.getKey(), this.bounceMultiplier);
+	}
+
+	@Override
+	public float getFloppiness() {
+		return com.swakoza.pubertymod.main.serverapi.ServerRules.limitsFor(this.uuid).clamp(Configuration.FLOPPY_MULTIPLIER.getKey(), this.floppyMultiplier);
+	}
+
+	@Override
+	public float getExtra(@Nonnull ExtraSetting setting) {
+		return com.swakoza.pubertymod.main.serverapi.ServerRules.limitsFor(this.uuid).clamp(setting.key, this.extras[setting.ordinal()]);
 	}
 }

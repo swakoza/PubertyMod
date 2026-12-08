@@ -50,6 +50,8 @@ public class SwakozaEventHandler {
 	public static final KeyMapping toggleEditGUI = KeyBindingCompat.create("key.swakozas_puberty_mod.gender_menu", com.swakoza.pubertymod.compat.KeyBindingCompat.keyboardType(), InputConstants.KEY_G, SwakozaPubertyMod.id("generic"));
 	public static final KeyMapping editTargetPlayerGUI = KeyBindingCompat.create("key.swakozas_puberty_mod.target_player_menu", com.swakoza.pubertymod.compat.KeyBindingCompat.keyboardType(), InputConstants.KEY_H, SwakozaPubertyMod.id("generic"));
 	private static long timer = 0;
+	/** The connection we last ticked on; a proxy moving us to another server opens a new one without a disconnect. */
+	private static Object lastConnection;
 
 	public static void onEntityLoad(Entity entity, Level world) {
 		if(!world.isClientSide() || Minecraft.getInstance().player == null) return;
@@ -71,9 +73,16 @@ public class SwakozaEventHandler {
 
 	public static void onClientTick(Minecraft client) {
 		if(client.level == null || client.player == null) return;
+		Object connection = client.getConnection();
+		if (connection != lastConnection) {
+			if (lastConnection != null) com.swakoza.pubertymod.main.serverapi.ClientServerApi.onServerChanged(client.player.getUUID());
+			lastConnection = connection;
+		}
 
 		// Only attempt to sync if the server will accept the packet, and only once every 5 ticks, or around 4 times a second
-		if(com.swakoza.pubertymod.platform.Network.canSendToServer(SyncToServerPacket.PACKET_ID) && timer++ % 5 == 0) {
+		com.swakoza.pubertymod.main.serverapi.ClientServerApi.tick(client);
+		if((com.swakoza.pubertymod.platform.Network.canSendToServer(SyncToServerPacket.PACKET_ID)
+				|| com.swakoza.pubertymod.platform.Network.canSendToServer(com.swakoza.pubertymod.main.serverapi.AppearancePacket.PACKET_ID)) && timer++ % 5 == 0) {
 			PlayerConfig aPlr = SwakozaPubertyMod.getPlayerById(client.player.getUUID());
 			// sendToServer will only actually send a packet if any changes have been made that need to be synced,
 			// or if we haven't synced before.
@@ -98,12 +107,19 @@ public class SwakozaEventHandler {
 		if(!targetPlayer.getUUID().equals(client.player.getUUID()) && targetConfig.getSyncStatus() == PlayerConfig.SyncStatus.UNKNOWN) {
 			SwakozaSync.requestPlayerData(targetPlayer.getUUID());
 		}
+		String blocked = com.swakoza.pubertymod.main.serverapi.ServerRules.editBlockedReason(targetPlayer.getUUID(), client.player.getUUID());
+		if (blocked != null) {
+			client.player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable(blocked));
+			return;
+		}
 		com.swakoza.pubertymod.compat.ScreenCompat.set(new WardrobeBrowserScreen(null, targetPlayer.getUUID()));
 	}
 
 	public static void disconnect(ClientPacketListener networkHandler, Minecraft client) {
 		SwakozaPubertyMod.PLAYER_CACHE.clear();
 		SwakozaSync.clearRequestedPlayerData();
+		com.swakoza.pubertymod.main.serverapi.ServerRules.reset();
 		EntityConfig.ENTITY_CACHE.clear();
+		lastConnection = null;
 	}
 }

@@ -8,13 +8,14 @@ package com.swakoza.pubertymod.platform;
 import com.swakoza.pubertymod.forge.PubertyForge;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.network.packet.CustomPayload;
 
 /** Client half of Network (Forge). */
 final class ClientNetwork {
     private ClientNetwork() {}
 
-    static boolean canSendToServer() {
+    static boolean canSendToServer(CustomPayload.Id<?> id) {
         ClientPlayNetworkHandler handler = MinecraftClient.getInstance().getNetworkHandler();
-        return handler != null && PubertyForge.CHANNEL.isRemotePresent(handler.getConnection());
+        return handler != null && PubertyForge.channelOf(id).isRemotePresent(handler.getConnection());
     }
 }

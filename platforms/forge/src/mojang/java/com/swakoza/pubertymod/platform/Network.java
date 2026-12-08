@@ -11,26 +11,26 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.PacketDistributor;
 
 /**
- * Sending packets: Forge version. All payloads share one optional channel (see PubertyForge), so the
- * "can send" checks ask whether the other side has that channel.
+ * Sending packets: Forge version. The payloads share two optional channels (see PubertyForge), so the
+ * "can send" checks ask whether the other side has the payload's channel.
  */
 public final class Network {
     private Network() {}
 
     public static boolean canSendToPlayer(ServerPlayer player, CustomPacketPayload.Type<?> id) {
-        return player.connection != null && PubertyForge.CHANNEL.isRemotePresent(player.connection.getConnection());
+        return player.connection != null && PubertyForge.channelOf(id).isRemotePresent(player.connection.getConnection());
     }
 
     public static void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
-        PubertyForge.CHANNEL.send(payload, PacketDistributor.PLAYER.with(player));
+        PubertyForge.channelOf(payload.type()).send(payload, PacketDistributor.PLAYER.with(player));
     }
 
     // Client-only classes live in ClientNetwork, so this class also loads on dedicated servers.
     public static boolean canSendToServer(CustomPacketPayload.Type<?> id) {
-        return ClientNetwork.canSendToServer();
+        return ClientNetwork.canSendToServer(id);
     }
 
     public static void sendToServer(CustomPacketPayload payload) {
-        PubertyForge.CHANNEL.send(payload, PacketDistributor.SERVER.noArg());
+        PubertyForge.channelOf(payload.type()).send(payload, PacketDistributor.SERVER.noArg());
     }
 }

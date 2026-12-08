@@ -28,7 +28,9 @@ def modern = pubertyIsModern(mc)
 // optional integration, which never runs on Forge (the mods are never loaded there).
 def versions = [
 	"1.21.1" : [forge: "1.21.1-52.1.21",  yarn: "1.21.1+build.3",  eventBus6: true,  anim: ["com.zigythebird.playeranim:PlayerAnimationLibNeo:1.1.6+mc.1.21.1", "dev.kosmx.player-anim:player-animation-lib-forge:2.0.4+1.21.1"]],
+	"1.21.3" : [forge: "1.21.3-53.1.2",   yarn: "1.21.3+build.2",  eventBus6: true,  anim: ["dev.kosmx.player-anim:player-animation-lib-forge:2.0.2+1.21.3"]],
 	"1.21.4" : [forge: "1.21.4-54.1.22",  yarn: "1.21.4+build.8",  eventBus6: true,  anim: ["dev.kosmx.player-anim:player-animation-lib-forge:2.0.5+1.21.4"]],
+	"1.21.5" : [forge: "1.21.5-55.0.24",  yarn: "1.21.5+build.1",  eventBus6: true,  anim: ["dev.kosmx.player-anim:player-animation-lib-forge:2.0.2+1.21.5"]],
 	"1.21.6" : [forge: "1.21.6-56.0.9",   yarn: "1.21.6+build.1",  anim: ["dev.kosmx.player-anim:player-animation-lib-forge:2.0.2+1.21.7"]],
 	"1.21.10": [forge: "1.21.10-60.1.18", yarn: "1.21.10+build.2", anim: ["com.zigythebird.playeranim:PlayerAnimationLibNeo:1.1.3+mc.1.21.9"]],
 	"1.21.11": [forge: "1.21.11-61.2.5",  yarn: "1.21.11+build.5", anim: ["com.zigythebird.playeranim:PlayerAnimationLibNeo:1.1.13+mc.1.21.11"]],
@@ -41,6 +43,8 @@ def cfg = versions[mc]
 if (cfg == null) throw new GradleException("Unsupported Minecraft version ${mc}. Supported: ${versions.keySet().join(', ')}")
 def sourceMc = mc == "26.1.2" ? "26.1" : mc
 def forgeMajor = cfg.forge.tokenize('-')[1].tokenize('.')[0]
+// Jars that also run on an earlier Minecraft version accept that version's Forge too (1.21.10 jar on 1.21.9 = Forge 59).
+def forgeLoaderMin = ["1.21.10": "59"][mc] ?: forgeMajor
 
 apply plugin: modern ? "dev.architectury.loom-no-remap" : "dev.architectury.loom"
 
@@ -83,7 +87,8 @@ dependencies {
 	// ModelPartMixin uses MixinExtras. Forge 60+ ships it; for Forge 52-56 the jar carries it (jar-in-jar).
 	compileOnly "io.github.llamalad7:mixinextras-common:0.5.4"
 	annotationProcessor "io.github.llamalad7:mixinextras-common:0.5.4"
-	if (forgeMajor.toInteger() < 60) include "io.github.llamalad7:mixinextras-forge:0.5.4"
+	// Bundled wherever the jar may run on a Forge older than 60 (no MixinExtras built in), e.g. the 1.21.10 jar on 1.21.9.
+	if (forgeLoaderMin.toInteger() < 60) include "io.github.llamalad7:mixinextras-forge:0.5.4"
 	compileOnly sourceSets.stubs.output
 }
 
@@ -103,16 +108,16 @@ tasks.named("compileJava", JavaCompile).configure {
 tasks.named("compileStubsJava", JavaCompile).configure { it.options.release = javaVersion }
 
 def mcRange = [
-	"1.21.1": "[1.21.1,1.21.2)", "1.21.4": "[1.21.4,1.21.5)", "1.21.6": "[1.21.6,1.21.7)", "1.21.10": "[1.21.10,1.21.11)",
-	"1.21.11": "[1.21.11,1.21.12)", "26.1": "[26.1,26.1.1)", "26.1.2": "[26.1.2,26.1.3)", "26.2": "[26.2,26.2.1)", "26.3": "[26.3,26.3.1)"
+	"1.21.1": "[1.21.1,1.21.2)", "1.21.3": "[1.21.3,1.21.4)", "1.21.4": "[1.21.4,1.21.5)", "1.21.5": "[1.21.5,1.21.6)", "1.21.6": "[1.21.6,1.21.9)", "1.21.10": "[1.21.9,1.21.11)",
+	"1.21.11": "[1.21.11,1.21.12)", "26.1": "[26.1,26.1.2)", "26.1.2": "[26.1.2,26.1.3)", "26.2": "[26.2,26.2.1)", "26.3": "[26.3,26.3.1)"
 ][mc]
 // Forge needs pack.mcmeta in mod jars. [resource format, data format] of each version; 1.21.9+ use
 // min_format / max_format, older versions pack_format / supported_formats.
 def packFormats = [
-	"1.21.1": [34, 48], "1.21.4": [46, 61], "1.21.6": [63, 80], "1.21.10": [69, 88], "1.21.11": [75, 94],
+	"1.21.1": [34, 48], "1.21.3": [42, 57], "1.21.4": [46, 61], "1.21.5": [55, 71], "1.21.6": [63, 81], "1.21.10": [69, 88], "1.21.11": [75, 94],
 	"26.1": [84, 101], "26.1.2": [84, 101], "26.2": [88, 107], "26.3": [97, 121]
 ][mc]
-def newPackFormat = !["1.21.1", "1.21.4", "1.21.6"].contains(mc)
+def newPackFormat = !["1.21.1", "1.21.3", "1.21.4", "1.21.5", "1.21.6"].contains(mc)
 def generatedPack = layout.buildDirectory.dir("generated/pack")
 def generatePackMcmeta = tasks.register("generatePackMcmeta") {
 	inputs.property "formats", packFormats.toString()
@@ -145,7 +150,7 @@ processResources {
 	}
 	if (mixinOverride != null) from(mixinOverride)
 	from(generatePackMcmeta)
-	def props = [version: project.version, mod_name: rootProps.mod_name, mc_range: mcRange, forge_major: forgeMajor]
+	def props = [version: project.version, mod_name: rootProps.mod_name, mc_range: mcRange, forge_major: forgeLoaderMin]
 	inputs.properties props
 	filesMatching("META-INF/mods.toml") { expand props }
 }

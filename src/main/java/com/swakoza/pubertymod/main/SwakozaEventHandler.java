@@ -60,6 +60,8 @@ public class SwakozaEventHandler {
 	public static final KeyBinding editTargetPlayerGUI = KeyBindingCompat.create(
 			"key.swakozas_puberty_mod.target_player_menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, SwakozaPubertyMod.id("generic"));
 	private static long timer = 0;
+	/** The connection we last ticked on; a proxy moving us to another server opens a new one without a disconnect. */
+	private static Object lastConnection;
 
 
 	public static void onEntityLoad(Entity entity, World world) {
@@ -82,9 +84,16 @@ public class SwakozaEventHandler {
 
 	public static void onClientTick(MinecraftClient client) {
 		if(client.world == null || client.player == null) return;
+		Object connection = client.getNetworkHandler();
+		if (connection != lastConnection) {
+			if (lastConnection != null) com.swakoza.pubertymod.main.serverapi.ClientServerApi.onServerChanged(client.player.getUuid());
+			lastConnection = connection;
+		}
 
 		// Only attempt to sync if the server will accept the packet, and only once every 5 ticks, or around 4 times a second
-		if(Network.canSendToServer(SyncToServerPacket.PACKET_ID) && timer++ % 5 == 0) {
+		com.swakoza.pubertymod.main.serverapi.ClientServerApi.tick(client);
+		if((Network.canSendToServer(SyncToServerPacket.PACKET_ID)
+				|| Network.canSendToServer(com.swakoza.pubertymod.main.serverapi.AppearancePacket.PACKET_ID)) && timer++ % 5 == 0) {
 			PlayerConfig aPlr = SwakozaPubertyMod.getPlayerById(client.player.getUuid());
 			// sendToServer will only actually send a packet if any changes have been made that need to be synced,
 			// or if we haven't synced before.
@@ -121,12 +130,19 @@ public class SwakozaEventHandler {
 		if(!targetPlayer.getUuid().equals(client.player.getUuid()) && targetConfig.getSyncStatus() == PlayerConfig.SyncStatus.UNKNOWN) {
 			SwakozaSync.requestPlayerData(targetPlayer.getUuid());
 		}
+		String blocked = com.swakoza.pubertymod.main.serverapi.ServerRules.editBlockedReason(targetPlayer.getUuid(), client.player.getUuid());
+		if (blocked != null) {
+			client.player.sendMessage(net.minecraft.text.Text.translatable(blocked), true);
+			return;
+		}
 		client.setScreen(new WardrobeBrowserScreen(null, targetPlayer.getUuid()));
 	}
 
 	public static void disconnect(ClientPlayNetworkHandler networkHandler, MinecraftClient client) {
 		SwakozaPubertyMod.PLAYER_CACHE.clear();
 		SwakozaSync.clearRequestedPlayerData();
+		com.swakoza.pubertymod.main.serverapi.ServerRules.reset();
 		EntityConfig.ENTITY_CACHE.clear();
+		lastConnection = null;
 	}
 }

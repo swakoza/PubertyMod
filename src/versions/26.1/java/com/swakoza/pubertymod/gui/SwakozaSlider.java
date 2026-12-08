@@ -71,7 +71,10 @@ public class SwakozaSlider extends AbstractWidget {
 
 	public SwakozaSlider(int xPos, int yPos, int width, int height, FloatConfigKey config, double currentVal, FloatConsumer valueUpdate,
 	                      Float2ObjectFunction<Component> messageUpdate, FloatConsumer onSave) {
-		this(xPos, yPos, width, height, config.getMinInclusive(), config.getMaxInclusive(), config.getDefault(),
+		// Within the server's limits, if it has any (and the player follows the server).
+		this(xPos, yPos, width, height,
+				com.swakoza.pubertymod.main.serverapi.ServerRules.limits().min(config.getKey(), config.getMinInclusive()),
+				com.swakoza.pubertymod.main.serverapi.ServerRules.limits().max(config.getKey(), config.getMaxInclusive()), config.getDefault(),
 				currentVal, valueUpdate, messageUpdate, onSave);
 	}
 

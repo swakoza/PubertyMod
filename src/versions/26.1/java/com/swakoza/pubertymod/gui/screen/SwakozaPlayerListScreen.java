@@ -43,6 +43,8 @@ public class SwakozaPlayerListScreen extends Screen {
     private static final int PANEL_GAP = 10;
     private static final int LIST_HEADER_HEIGHT = 24;
     private static final int CHIP_WIDTH = 48;
+    /** Width of the server sync toggle on the player count row. */
+    private int syncWidth;
     private static final int PREVIEW_WIDTH = 92;
     private static boolean nearbyOnly;
     /** Remembered across openings so the list reopens on the same player. */
@@ -51,6 +53,7 @@ public class SwakozaPlayerListScreen extends Screen {
     private @Nullable Component tooltip;
     private @Nullable UUID selectedUuid;
     private SwakozaPlayerList playerList;
+    private @Nullable SwakozaButton editButton;
     private EditBox searchField;
     private final SwakozaHint hint = new SwakozaHint();
     private final Map<UUID, SwakozaPreviewPlayerEntity> previewPlayers = new HashMap<>();
@@ -120,6 +123,24 @@ public class SwakozaPlayerListScreen extends Screen {
                 .setSelected(nearbyOnly);
         this.hint.register(nearby, Component.translatable("swakozas_puberty_mod.tooltip.nearby_players"));
 
+        // Server sync on/off: the server's looks (with its rules) or everyone as set on this computer.
+        Component syncServer = Component.translatable("swakozas_puberty_mod.player_list.sync_server");
+        Component syncLocal = Component.translatable("swakozas_puberty_mod.player_list.sync_local");
+        boolean followsServer = com.swakoza.pubertymod.main.serverapi.ServerRules.followsServer();
+        this.syncWidth = Math.max(this.font.width(syncServer), this.font.width(syncLocal)) + 12;
+        SwakozaButton sync = this.addRenderableWidget(new SwakozaButton(lx + lw - 6 - this.syncWidth, ly + LIST_HEADER_HEIGHT + 1, this.syncWidth, 12,
+                followsServer ? syncServer : syncLocal, button -> {
+            boolean on = !com.swakoza.pubertymod.main.serverapi.ServerRules.followsServer();
+            com.swakoza.pubertymod.main.serverapi.ClientServerApi.setServerSync(on,
+                    this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getUUID() : null,
+                    this.minecraft != null && this.minecraft.hasSingleplayerServer());
+            this.rebuildWidgets();
+        }))
+                .setVariant(SwakozaButton.Variant.SEGMENT)
+                .setFillColor(SwakozaScreenStyle.ACCENT)
+                .setSelected(followsServer);
+        this.hint.register(sync, Component.translatable(followsServer ? "swakozas_puberty_mod.tooltip.sync_server" : "swakozas_puberty_mod.tooltip.sync_local"));
+
         int listTop = ly + LIST_HEADER_HEIGHT + 15;
         int listBottom = ly + panelHeight() - 3;
         this.playerList = new SwakozaPlayerList(this, lw - 4, listTop, listBottom);
@@ -136,14 +157,14 @@ public class SwakozaPlayerListScreen extends Screen {
 
         int infoX = infoX();
         int infoWidth = cx + cardWidth() - 8 - infoX;
-        SwakozaButton edit = this.addRenderableWidget(new SwakozaButton(infoX, ly + panelHeight() - 36, infoWidth, 20,
+        SwakozaButton edit = this.editButton = this.addRenderableWidget(new SwakozaButton(infoX, ly + panelHeight() - 36, infoWidth, 20,
                 Component.translatable("swakozas_puberty_mod.player_list.edit")
                         .append(Component.literal("  [").append(SwakozaEventHandler.editTargetPlayerGUI.getTranslatedKeyMessage()).append("]")),
                 button -> {
                     if (this.selectedUuid != null) openEditor(this.selectedUuid);
                 }))
                 .setVariant(SwakozaButton.Variant.PRIMARY)
-                .setActive(this.selectedUuid != null);
+                .setActive(this.selectedUuid != null && editBlockedReason(this.selectedUuid) == null);
         this.hint.register(edit, Component.translatable("swakozas_puberty_mod.tooltip.edit_player"));
 
         updateCreatorPresence();
@@ -178,8 +199,16 @@ public class SwakozaPlayerListScreen extends Screen {
         rememberedSelection = uuid;
     }
 
+    /** Null when the server lets us edit this player (see ServerRules); otherwise the reason's translation key. */
+    private @Nullable String editBlockedReason(@Nullable UUID uuid) {
+        if (uuid == null) return null;
+        UUID self = this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getUUID() : null;
+        return com.swakoza.pubertymod.main.serverapi.ServerRules.editBlockedReason(uuid, self);
+    }
+
     public void openEditor(UUID uuid) {
         select(uuid);
+        if (editBlockedReason(uuid) != null) return;
         if (this.minecraft != null) {
             com.swakoza.pubertymod.compat.ScreenCompat.set(new WardrobeBrowserScreen(this, uuid));
         }
@@ -210,6 +239,9 @@ public class SwakozaPlayerListScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        if (this.editButton != null) {
+            this.editButton.setActive(this.selectedUuid != null && editBlockedReason(this.selectedUuid) == null);
+        }
 
         if (this.playerList != null && ++this.listRefreshTicks >= 10) {
             this.listRefreshTicks = 0;
@@ -268,7 +300,7 @@ public class SwakozaPlayerListScreen extends Screen {
         int ph = panelHeight();
         int count = this.playerList == null ? 0 : this.playerList.entries().size();
         SwakozaScreenStyle.drawFittedText(ctx, this.font, Component.translatable("swakozas_puberty_mod.player_list.count", count),
-                lx + 7, ly + LIST_HEADER_HEIGHT + 4, listWidth() - 14, SwakozaScreenStyle.TEXT_DIM);
+                lx + 7, ly + LIST_HEADER_HEIGHT + 4, listWidth() - 18 - this.syncWidth, SwakozaScreenStyle.TEXT_DIM);
         if (count == 0) {
             SwakozaScreenStyle.drawCenteredText(ctx, this.font, Component.translatable("swakozas_puberty_mod.player_list.nobody"),
                     lx + listWidth() / 2, ly + ph / 2, listWidth() - 16, SwakozaScreenStyle.TEXT_DIM);
@@ -366,9 +398,12 @@ public class SwakozaPlayerListScreen extends Screen {
             drawFlag(ctx, "swakozas_puberty_mod.player_list.female_sounds_short", config.hasHurtSounds(), infoX, y, infoWidth);
         }
 
-        // Above the button, wrapped to the card: never wider than the panel.
-        SwakozaScreenStyle.drawCenteredWrappedAbove(ctx, this.font, Component.translatable("swakozas_puberty_mod.player_list.double_click"),
-                infoX + infoWidth / 2, ly + ph - 41, infoWidth, 2, SwakozaScreenStyle.TEXT_DIM);
+        // Above the button, wrapped to the card: never wider than the panel. When the server does not let us
+        // edit this player, say why instead.
+        String blocked = editBlockedReason(this.selectedUuid);
+        SwakozaScreenStyle.drawCenteredWrappedAbove(ctx, this.font,
+                Component.translatable(blocked != null ? blocked : "swakozas_puberty_mod.player_list.double_click"),
+                infoX + infoWidth / 2, ly + ph - 41, infoWidth, 2, blocked != null ? SwakozaScreenStyle.DANGER : SwakozaScreenStyle.TEXT_DIM);
     }
 
     private int drawStat(GuiGraphicsExtractor ctx, String key, float progress, String value, int x, int y, int width, int color) {

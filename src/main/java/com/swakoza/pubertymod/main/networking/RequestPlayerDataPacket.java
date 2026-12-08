@@ -33,6 +33,7 @@ public class RequestPlayerDataPacket implements CustomPayload {
     }
 
     public void handle(ServerPlayerEntity player) {
+        if (player == null || !ServerGuard.allowRequest(player)) return;
         PlayerConfig playerConfig = SwakozaPubertyMod.getPlayerById(this.targetUuid);
         if (playerConfig != null) {
             SwakozaSync.sendToClient(player, playerConfig);

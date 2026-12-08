@@ -30,7 +30,7 @@ public class ExtraSyncToServerPacket extends ExtraSyncPacket {
     }
 
     public void handle(ServerPlayer player) {
-        if (player.getUUID().equals(uuid)) {
+        if (player != null && player.getUUID().equals(uuid) && ServerGuard.allowUpload(player)) {
             PlayerConfig plr = SwakozaPubertyMod.getOrAddPlayerById(uuid);
             updatePlayerFromPacket(plr);
             SwakozaSync.sendExtraToAllClients(player, plr);
